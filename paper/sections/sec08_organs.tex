@@ -20,27 +20,27 @@ A common failure mode in systems research papers is retrospective mythologizing-
 \code{port\_topological.cpp} &
 Scalar floating-point fault sanitization gate (\code{NaN} / $|x| > 10^8$ suppression) &
 \code{clean\_0ULP\_mismatches=0}, \code{fault\_sanitized=10}, \code{non\_finite\_out=0}, \code{decay\_21t=1.009e-03} &
-\textbf{Conceptual inspiration only.} Motivated explicit receiver pre-checks and unsealed \code{valid\_mask} erasure flags. \\[4pt]
+\textbf{Conceptual inspiration only.} Motivated explicit receiver pre-checks and unsealed \code{valid\_mask} erasure flags. \\[1.5pt]
 
 \code{trunk.cpp} &
 Continuous multi-scale exponential smoother (\code{double}) &
 \code{z\_range=[-35.48, 32.98]}, \code{mean\_|z|=6.44}, \code{1bit\_flip\_ticks=512/512}, \code{max\_delta=0.2154} &
-\textbf{Completely discarded.} Lossy continuous smoothing is incompatible with bit-exact cryptographic inversion. \\[4pt]
+\textbf{Completely discarded.} Lossy continuous smoothing is incompatible with bit-exact cryptographic inversion. \\[1.5pt]
 
 \code{tor.cpp} &
 4-channel floating-point Recursive Least Squares (RLS) adaptive predictor (\code{double}) &
 \code{B2\_pruned=94.3\%}, \code{LB\_violations=0}, \code{RMSE=0.930} &
-\textbf{Replaced, not used.} \emph{Not} the $\F_2^{64}$ erasure code; replaced by exact algebraic 4-branch projection and $\rotl(\cdot, 17)$ solver in \code{amn256\_sdk.hpp}. \\[4pt]
+\textbf{Replaced, not used.} \emph{Not} the $\F_2^{64}$ erasure code; replaced by exact algebraic 4-branch projection and $\rotl(\cdot, 17)$ solver in \code{amn256\_sdk.hpp}. \\[1.5pt]
 
 \code{sar.cpp} &
 3-branch softmax competitive weighting selector (\code{double}) &
 \code{wins=[B0:844, B1:46, B2:134]}, \code{mean\_alpha=0.652}, \code{mean\_H=1.141 bits} &
-\textbf{Conceptual inspiration only.} Replaced by deterministic 6-pair algebraic branch search gated by constant-time \code{seal128()}. \\[4pt]
+\textbf{Conceptual inspiration only.} Replaced by deterministic 6-pair algebraic branch search gated by constant-time \code{seal128()}. \\[1.5pt]
 
 \code{snn\_bistable\_} \code{geometric.cpp} &
 Cubic bistable spiking neuron ($\dot{g} = \alpha g(1-g^2) + \beta(s - g)$) &
 \code{spikes=\{+1:450, -1:72, 0:502\}}, \code{g\_range=[0.100, 0.954]}, \code{final\_g=0.879}, \code{V\_lyap=-0.019} &
-\textbf{Translated to integer Q24.} Directly discretized into fixed-point \code{int64\_t} ($Q = 2^{24}$) inside \code{advance\_epoch()} and \code{field\_with\_epoch()}. \\[4pt]
+\textbf{Translated to integer Q24.} Directly discretized into fixed-point \code{int64\_t} ($Q = 2^{24}$) inside \code{advance\_epoch()} and \code{field\_with\_epoch()}. \\[1.5pt]
 
 \code{cusum\_bilateral.cpp} &
 Bilateral CUSUM change-point detector emitting 4D \code{MorphState} &
@@ -50,33 +50,39 @@ Bilateral CUSUM change-point detector emitting 4D \code{MorphState} &
 \end{tabularx}
 \end{table}
 
+\vspace{-4pt}
 \subsection{Why Continuous Signal Processing Had to Yield to Exact Algebra}
 
 Three sharp architectural lessons emerged from translating these six historical studies into a wire-grade cryptographic codec:
 
-\begin{enumerate}[leftmargin=1.6em]
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt,parsep=1pt]
   \item \textbf{Bit-Exact Determinism Eliminates Floating Point:} IEEE~754 rounding, FMA contraction differences between Clang and GCC, and subnormal flushing on ARM vs \code{x86\_64} make floating-point state evolution unacceptable for synchronized cryptographic peers. Every single continuous equation retained from the exploratory phase was rewritten in exact two's-complement \code{int64\_t}/\code{uint64\_t} arithmetic so that macOS Clang and Linux GCC~12.2 produce bit-identical 72-byte wire packets across all $72{,}000+$ test vectors.
   \item \textbf{RLS Prediction Cannot Substitute for $\F_2$ Erasure Coding:} While \code{tor.cpp} achieved $\mathrm{RMSE} = 0.930$ predicting smooth waveforms, approximate regression fails catastrophically on high-entropy ciphertexts where adjacent 64-bit words have zero statistical correlation (lag-1 autocorrelation $0.00049$). Replacing RLS with the systematic + parity $\F_2^{64}$ subspace $(c_L, c_R, c_L \oplus c_R \oplus m_2, c_L \oplus \rotl(c_R, 17) \oplus m_3)$ converted approximate waveform interpolation into exact 0-bit-error algebraic recovery.
   \item \textbf{Discrete Hysteresis Beats Unbounded CUSUM Under Forgery Floods:} Continuous CUSUM accumulators require tuned variance normalization across variable packet arrival rates. AMN-256's discrete Doubt Loop (\code{doubt\_score} $+1/-1$ floored at $0$, escalating at $25$, relaxing after $512$ clean packets) is trivial to analyze formally, immune to floating-point drift, and directly verifiable in Red-Team and Warzone stress tests.
 \end{enumerate}
 
+\vspace{-4pt}
 \subsection{Empirical Q24 Dynamical Trajectory and Measured Attractor Bias}
 
 Figure~\ref{fig:organs} pairs direct empirical telemetry extracted from the frozen v1.0 engine (\code{amn256\_sdk.hpp}, panel~a) with the isolated historical organ outputs on \code{sample\_1kb.txt} (panel~b).
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{figures/fig09_organ_isolation.pdf}
+  \includegraphics[width=0.70\linewidth]{figures/fig09_organ_isolation.pdf}
+  \vspace{-5pt}
   \caption{Empirical dynamical analysis: (a)~exact Q24 normalized bistable lanes $g[0..3]/2^{24}$ logged over 64 consecutive epochs directly from frozen \code{amn256\_sdk.hpp}; (b)~summary telemetry of the six historical isolated organs evaluated on \code{sample\_1kb.txt}.}
   \label{fig:organs}
+  \vspace{-8pt}
 \end{figure}
 
 Inspecting Figure~\ref{fig:organs}(a) reveals an important, previously unreported empirical property of the v1.0 Q24 epoch update in \code{Codec::advance\_epoch()} (lines~387--392 of \code{amn256\_sdk.hpp}):
+\vspace{-4pt}
 \begin{align}
   z_q &= (\mathrm{drive} \mathbin{\&} \code{0xFFFFFF}) - 2^{23} \;\sim\; \mathrm{Uniform}\bigl[-Q/2,\; Q/2 - 1\bigr], \\
   V_m' &= \left\lfloor \frac{7 V_m}{8} \right\rfloor + |z_q|, \qquad
   sp = \begin{cases} +1 \text{ (and } V_m' \leftarrow V_m' - Q\text{)} & \text{if } V_m' \ge Q, \\ -1 & \text{otherwise.} \end{cases}
 \end{align}
+\vspace{-4pt}
 Because $\mathbb{E}[|z_q|] = Q / 4$, the leaky integrator's steady-state equilibrium without spiking is $\mathbb{E}[V_m] = \frac{1}{1 - 7/8}\cdot \frac{Q}{4} = 2Q$, yet every time $V_m$ crosses $Q$ it decrements by $Q$, causing $V_m$ to spend roughly $60$--$65\%$ of steps below $Q$ ($sp = -1$) and $35$--$40\%$ of steps crossing $Q$ ($sp = +1$). Coupled with the symmetric double-well potential $\frac{1}{8} g(1 - g^2)$, this asymmetric spike duty cycle creates a net negative drift that pulls all four lanes $g[0..3]$ into the $-Q$ ($-1.0$) basin within roughly $35$--$45$ epochs, where they remain pinned unless perturbed locally inside \code{field\_with\_epoch()}.
 
 \begin{remark}[Security Impact of the Q24 Attractor Bias]
