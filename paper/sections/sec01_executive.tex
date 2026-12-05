@@ -1,0 +1,86 @@
+\newchapter{Executive Summary and Problem Statement}
+\label{sec:exec}
+
+\subsection{The Structural Fragility of Layered Secure Transport}
+
+Deployed Internet security architectures adhere to a strict separation of concerns inherited from the OSI reference model: cryptographic confidentiality and integrity reside in one layer (TLS~1.3, WireGuard, Signal, or lightweight symmetric primitives), packet loss recovery resides in an orthogonal transport or link-layer retransmission loop (TCP ARQ, QUIC loss recovery, or RLC), and forward error correction (FEC)---when present at all---is bolted on externally as an optional framing extension. On clean fiber or high-SNR urban Wi-Fi links, this separation optimizes bandwidth overhead and simplifies formal verification.
+
+On degraded wireless, congested cellular (2G/3G/4G edge), satellite, or ad-hoc peer-to-peer links, however, strict layering introduces three compounding failure modes:
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Catastrophic Bit Sensitivity (All-or-Nothing Verification):} Standard authenticated encryption ciphers reject an entire frame whenever even a single bit of ciphertext or authentication tag is flipped in transit. A 1-bit error inside a 128-bit payload destroys all 128 bits of useful information, forcing a complete transport retransmission across one or more round-trip times (RTTs).
+  \item \textbf{Real-Time Playout Deadlines vs.\ Retransmission Latency:} Interactive voice codecs emit frames every $20\text{ ms}$ ($50\text{ frames/s}$) with typical end-to-end mouth-to-ear playout budgets of $120$--$150\text{ ms}$ (ITU-T G.114). On a cellular link exhibiting $80$--$180\text{ ms}$ RTT and $10$--$20\%$ burst loss or corruption, even a single retransmission arrives past the jitter-buffer deadline and must be discarded as late loss.
+  \item \textbf{Adversarial Blindness (Static Key Cadence):} Conventional protocols rotate session keys strictly by elapsed time or packet count (for example, WireGuard rekeys every $120\text{ s}$ or $2^{60}$ messages), independent of the live rate of malformed, replayed, or actively forged packets arriving on the wire. Meanwhile, naive implementations that speculatively advance ratchets to absorb large sequence jumps expose receivers to severe CPU amplification denial-of-service (DoS) attacks.
+\end{enumerate}
+
+\subsection{Quantitative Cost of Retransmissions on Degraded Links}
+
+To ground the engineering trade-off quantitatively, consider transmitting a 16-byte ($128$-bit) useful payload block divided logically into two 64-bit halves $(c_L, c_R)$ across an impaired channel where each 64-bit sub-block experiences independent erasure or silent bit corruption with probability $p \in [0, 0.5]$.
+
+\begin{proposition}[Zero-Retransmission Recovery Advantage]
+\label{prop:survival}
+Let $p \in (0, 0.5]$ denote the independent erasure or corruption probability per 64-bit wire sub-block. An uncoded 2-word packet succeeds on the first transmission with probability $P_{\mathrm{uncoded}}(p) = (1-p)^2$, requiring expected transmissions $E[N_{\mathrm{uncoded}}] = (1-p)^{-2}$ and expected retransmission latency penalty $\Delta L_{\mathrm{uncoded}} = \mathrm{RTT}\cdot\big((1-p)^{-2} - 1\big)$. By contrast, a 2-of-4 erasure-coded packet succeeds in a single shot with probability
+\begin{equation}
+  P_{\mathrm{AMN}}(p) = \sum_{k=2}^{4} \binom{4}{k}(1-p)^k p^{4-k} = (1-p)^2\bigl(1 + 2p + 3p^2\bigr).
+  \label{eq:survival}
+\end{equation}
+For every $p \in (0, 0.5]$, $P_{\mathrm{AMN}}(p) > P_{\mathrm{uncoded}}(p)$, with relative first-shot failure reduction
+\begin{equation}
+  \frac{1 - P_{\mathrm{AMN}}(p)}{1 - P_{\mathrm{uncoded}}(p)} = \frac{p^3(4 - 3p)}{p(2 - p)} = \frac{p^2(4 - 3p)}{2 - p}.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Expansion of $\sum_{k=2}^4 \binom{4}{k}(1-p)^k p^{4-k}$ yields $(1-p)^4 + 4(1-p)^3 p + 6(1-p)^2 p^2 = (1-p)^2\bigl[(1-p)^2 + 4p(1-p) + 6p^2\bigr] = (1-p)^2(1 + 2p + 3p^2)$. The failure probability is $1 - P_{\mathrm{AMN}}(p) = \binom{4}{1}(1-p)p^3 + p^4 = p^3(4 - 3p)$, whereas $1 - P_{\mathrm{uncoded}}(p) = 1 - (1-p)^2 = p(2-p)$. Since $p > 0$, $2p + 3p^2 > 0$, establishing strict dominance.
+\end{proof}
+
+Table~\ref{tab:retrans_cost} illustrates concrete numerical consequences on a cellular link with $\mathrm{RTT} = 120\text{ ms}$. At $p = 10\%$ sub-block corruption, an uncoded stack fails on $19.0\%$ of first transmissions---requiring an average of $0.235$ retransmissions per packet ($+28.1\text{ ms}$ mean latency, with tail spikes exceeding $240\text{ ms}$)---whereas a 2-of-4 self-healing frame recovers $99.63\%$ of packets on the very first transmission ($0.37\%$ failure rate, a $51\times$ reduction in retransmission triggers). At $p = 20\%$, uncoded first-shot survival collapses to $64.0\%$ while AMN-256 retains $97.28\%$ zero-retransmission delivery.
+
+\begin{table}[htbp]
+\centering
+\caption{Analytical single-shot recovery probability and expected ARQ latency penalty ($\mathrm{RTT} = 120\text{ ms}$) for uncoded 2-word packets versus 2-of-4 self-healing AMN-256 wire frames.}
+\label{tab:retrans_cost}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Sub-block Rate $p$ & $P_{\mathrm{uncoded}}$ & $P_{\mathrm{AMN}}$ (2-of-4) & Failure Reduction & $\Delta L_{\mathrm{uncoded}}$ (ms) & $\Delta L_{\mathrm{AMN}}$ (ms) \\
+\midrule
+$2\%$  & $96.04\%$ & $99.997\%$ & $1{,}258\times$ & $4.95$  & $0.004$ \\
+$5\%$  & $90.25\%$ & $99.952\%$ & $203\times$     & $12.96$ & $0.058$ \\
+$10\%$ & $81.00\%$ & $99.630\%$ & $51.4\times$    & $28.15$ & $0.446$ \\
+$20\%$ & $64.00\%$ & $97.280\%$ & $13.2\times$    & $67.50$ & $3.355$ \\
+$30\%$ & $49.00\%$ & $91.630\%$ & $6.09\times$    & $124.9$ & $10.96$ \\
+$50\%$ & $25.00\%$ & $68.750\%$ & $2.40\times$    & $360.0$ & $54.55$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, even when deterministic channel conditions destroy \emph{exactly} 2 of 4 branches on every single packet ($50\%$ deterministic branch erasure or silent 2-branch active tampering), AMN-256 heals $100\%$ of frames with zero retransmissions---a capability demonstrated experimentally across $312{,}562$ consecutive UDP packets and $72{,}000$ full-duplex Warzone voice packets in Section~\ref{sec:verification}.
+
+\subsection{The AMN-256 Architectural Thesis}
+
+\textbf{AMN-256} (\emph{Adaptive Morphic Nucleus}) collapses encryption, algebraic erasure correction, authenticated header sealing, forward-secret causal epoch ratcheting, anti-replay, CPU anti-amplification, and reactive attack hardening into a single, zero-dependency C++17 header (\code{app\_core\_sdk/\allowbreak amn256\_sdk.hpp}, frozen SHA-256 \code{42e542c1cf4d0da6\allowbreak e34a51fd745f6232\allowbreak 3cd976d6cb4690fa\allowbreak 5f5fa178cf80388d}). Figure~\ref{fig:arch} summarizes the complete TX-to-RX pipeline and its closed-loop control feedback.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig01_architecture.pdf}
+  \caption{Unified AMN-256 pipeline: 3-way authenticated \code{HELLO} bootstrap, SHA-256 forward-secret epoch ratchet coupled to Q24 bistable dynamics, 12-round Feistel block core, 4-branch $\F_2^{64}$ erasure projection inside a naturally aligned 72-byte wire frame, constant-time 128-bit seal oracle, 8-epoch receiver ring buffer, and closed-loop \emph{Doubt Loop} cadence feedback ($32 \to 8 \to 32$).}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Summary of Technical Contributions and Explicit Non-Goals}
+
+This monograph documents the v1.0 reference design and dual-OS verification of AMN-256. Its concrete engineering contributions are:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Zero-Padding Naturally Aligned 72-Byte Wire ABI:} \code{WirePacket} satisfies \code{sizeof == 72} and \code{alignof == 8} without \code{\#pragma pack(1)}, eliminating misaligned reference undefined behavior detected by \code{UBSan} and strict-alignment bus traps on ARM targets (Section~\ref{sec:wire}).
+  \item \textbf{Seal-Guided $\F_2^{64}$ Self-Healing Oracle:} Formal linear-algebraic proof that $\gcd(17, 64) = 1$ yields a rank-63 single-cycle solver for the $(B_2, B_3)$ branch pair, allowing all six 2-of-4 pairs to heal up to 50\% erasure or silent 1--2 branch tampering via constant-time 128-bit seal verification, with \code{valid\_mask} deliberately excluded from sealing (Section~\ref{sec:algebra}).
+  \item \textbf{8-Epoch Receiver Ring Buffer with Strict Forward-Secret Eviction:} Replaces a legacy 2-epoch cache that dropped $1{,}290$ frames under 12-frame (72-packet) UDP jitter; populates skipped intermediate epochs on authenticated multi-epoch jumps and invokes \code{secure\_wipe()} on every eviction (Section~\ref{sec:epoch}).
+  \item \textbf{Authenticated-Refill CPU Anti-Amplification + Wired Doubt Loop:} Eliminates mixed-traffic credit refill leaks ($17.028\times \to 0.776\times$ in Warzone; $128\times \to 0.001$--$0.003\times$ under pure flood) while preserving a 16-credit blackout reserve, paired with end-to-end sealed \code{regime\_flag} cadence escalation ($32 \leftrightarrow 8$, Section~\ref{sec:handshake}).
+  \item \textbf{Stateless 20~ms IMA-ADPCM Voice Framing:} Embeds the 3-byte predictor state $(\code{valprev}, \code{index})$ and 16-bit frame counter inside every encrypted 20~ms frame ($6 \times 72 = 432\text{ B}$), guaranteeing zero decoder desynchronization under arbitrary whole-frame loss (Section~\ref{sec:wire}, \ref{sec:verification}).
+  \item \textbf{Dual-OS Reproducible Verification:} Complete pure-C++17 verification laboratory passing 100\% on both macOS Apple Clang (\code{-O3} + \code{UBSan}) and Linux~6.12 \code{x86\_64} GCC~12.2.0 (\code{-O3} + \code{ASan+UBSan}), including a 120-second, $72{,}000$-packet full-duplex Warzone benchmark with zero frame drops and $0/11{,}550$ attacks accepted (Section~\ref{sec:verification}).
+\end{itemize}
+
+\begin{warnbox}{Explicit Non-Goals of v1.0}
+AMN-256 v1.0 does \emph{not} claim formal cryptographic provable security for its custom mixer \code{field\_with\_epoch()}, does \emph{not} replace standardized NIST/IETF ciphers in production environments, and does \emph{not} yet incorporate ephemeral post-quantum key exchange (\code{X25519 + ML-KEM-768}). Section~\ref{sec:boundaries} enumerates every known limitation and open cryptanalytic question transparently.
+\end{warnbox}

@@ -1,0 +1,82 @@
+\newchapter[Causal Epoch Dynamics and Forward Secrecy]{Causal Epoch Dynamics, 8-Epoch Ring Buffer, and Forward Secrecy}
+\label{sec:epoch}
+
+\subsection{One-Way Chained Epoch Ratchet and Q24 Bistable Dynamics}
+
+Static block ciphers derive round subkeys solely from a fixed session key $K$: if an endpoint's RAM is later compromised, every previously captured packet from the session can be decrypted retroactively. AMN-256 eliminates long-term key retention inside \code{Codec} completely. Upon session installation (\code{Codec::init()}), the handshake-derived 256-bit key $K$ and 128-bit salt $S$ are hashed once into the epoch-0 chain key and immediately wiped from the stack:
+\begin{equation}
+  \mathbf{ck}^{(0)} = \SHA\bigl(\text{"AMNck0v2"} \;\|\; K \;\|\; S \;\|\; \mathrm{dir}\bigr) \in \{0,1\}^{256}.
+\end{equation}
+Whenever the sender has emitted \code{epoch\_size} packets since \code{epoch\_start\_seq} ($32$ packets in normal regime, $8$ packets in hardened Doubt-Loop regime), \code{advance\_epoch()} transitions epoch $e \to e + 1$ in two coupled stages:
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Cryptographic One-Way Chain Ratchet:}
+  \begin{equation}
+    \mathbf{ck}^{(e+1)} = \SHA\bigl(\text{"AMNrchv1"} \;\|\; \mathbf{ck}^{(e)} \;\|\; \mathrm{LE}_{64}(e + 1) \;\|\; \mathrm{dir}\bigr).
+    \label{eq:chain_ratchet}
+  \end{equation}
+  Both the temporary 49-byte hash input buffer and output staging buffer are erased immediately with volatile writes via \code{secure\_wipe()}. Because $\SHA$ is preimage-resistant, recovering $\mathbf{ck}^{(e)}$ from $\mathbf{ck}^{(e+1)}$ is computationally infeasible.
+  \item \textbf{Deterministic Q24 Bistable State Evolution:} For each lane $m \in \{0, 1, 2, 3\}$, the newly ratcheted chain word $ck_m^{(e+1)}$ drives an integer fixed-point ($Q = 2^{24}$) cubic bistable state $(g_m, V_m)$ and 64-bit morphic word $u_m$:
+  \begin{align}
+    \mathrm{drive}_m &= \rotl\bigl(ck_m^{(e+1)} \oplus ((e+1)\cdot C_1),\; 11(m+1)\bigr) \oplus u_{(m+1)\bmod 4}^{(e)} \oplus (\mathrm{dir} \ll 56), \\
+    z_{q,m} &= (\mathrm{drive}_m \bmod 2^{24}) - 2^{23}, \qquad V_m^{(e+1)} = \lfloor 7 V_m^{(e)} / 8 \rfloor + |z_{q,m}|, \\
+    \mathrm{sp}_m &= \begin{cases} +1\;\;(V_m \leftarrow V_m - Q) & \text{if } V_m \ge Q, \\ -1 & \text{otherwise,} \end{cases} \\
+    g_m^{(e+1)} &= \operatorname{clamp}_{[-Q, Q]}\!\left(g_m^{(e)} + \left\lfloor \frac{g_m^{(e)}(Q - \lfloor (g_m^{(e)})^2 / Q \rfloor)}{8 Q} \right\rfloor + \left\lfloor \frac{\mathrm{sp}_m Q - g_m^{(e)}}{16} \right\rfloor\right), \\
+    \mathrm{mix}_m &= \bigl(\mathrm{drive}_m \oplus (g_m^{(e+1)} + Q)\bigr) \cdot C_3 \bmod 2^{64}, \\
+    u_m^{(e+1)} &= \rotl(u_m^{(e)} \oplus \mathrm{mix}_m,\; 19 + 3m) \oplus (\mathrm{mix}_m \gg 29).
+  \end{align}
+\end{enumerate}
+
+The morphic state $\mathbf{u}$ is deeply coupled into every call of \code{field\_with\_epoch()}: flipping a single bit in any word of \code{cur.morph\_u[0..3]} produces an empirically measured \textbf{50.03\%} ciphertext avalanche and \textbf{0/1,000} cross-decodings (\code{amn256\_verify\_morphism.cpp}). Note, however, that the empirical Q24 trajectory in Figure~\ref{fig:organs}a reveals that $g_m$ drifts toward the lower attractor $-Q$ over $\approx 40$ epochs because $\mathbb{E}[|z_q|] = Q/4$ causes $\mathrm{sp}_m = -1$ more frequently than $+1$; while $\mathbf{ck}^{(e)}$ and $\mathbf{u}^{(e)}$ retain full 256-bit entropy via $\SHA$ and SplitMix64 mixing, rebalancing the spiking threshold is noted transparently as a v1.1 refinement in Section~\ref{sec:boundaries}.
+
+\subsection{The Jitter vs.\ Epoch-Cache Mismatch Exposed Under Linux Stress Testing}
+
+An early pre-freeze revision of AMN-256 retained only two epochs at the receiver: \code{(prev, cur)}. While sufficient for small 2--4 frame UDP jitter, cross-validation on Linux~6.12 under a full-duplex 120-second voice Warzone benchmark with realistic \textbf{12-frame (72-packet) UDP jitter} exposed an architectural defect:
+\begin{itemize}[leftmargin=1.6em]
+  \item Under normal cadence ($\code{epoch\_size} = 32$), 2 cached epochs cover at most $33$--$64$ consecutive packets depending on alignment. A 12-frame voice jitter span equals $12 \times 6 = \mathbf{72}$ wire packets---well inside the 128-bit sliding anti-replay window, yet spanning 3 to 4 epoch boundaries. The 2-epoch cache dropped \textbf{1,290 legitimate voice frames} (645 per direction) in Phase~1 alone.
+  \item Under hardened Doubt-Loop cadence ($\code{epoch\_size} = 8$), 2 cached epochs cover only $9$--$16$ packets---fewer than \emph{three} 20~ms voice frames! Any realistic wireless jitter during an active attack would sever voice continuity.
+\end{itemize}
+
+\subsection{Formal Analysis of the 8-Epoch Receiver Ring Buffer (\code{EPOCH\_CACHE = 8})}
+
+To align epoch retention with real-world jitter and the 128-bit anti-replay window while preserving tight forward secrecy and $O(1)$ static RAM, AMN-256 v1.0 replaces \code{(prev, cur)} with an \textbf{8-epoch sliding ring buffer} (\code{cur} plus \code{prev\_ring[7]}).
+
+\begin{theorem}[Zero-Drop Jitter Bound of the 8-Epoch Ring Buffer]
+\label{thm:jitter_bound}
+Let $C = \code{EPOCH\_CACHE} = 8$ be the number of contiguous recent epochs retained at the receiver, $E \in \{8, 32\}$ the active sender epoch size, and $W = 128$ the sliding anti-replay window width in packets. Suppose every authenticated multi-epoch advancement $e_{\mathrm{cur}} \to e_{\mathrm{target}}$ populates all intermediate epochs $\{e_{\mathrm{cur}} + 1, \dots, e_{\mathrm{target}}\}$ into the ring buffer. Then any reordered legitimate packet delayed by $\Delta \mathrm{seq}$ packets relative to $\mathrm{max\_seen\_seq}$ is guaranteed to hit both the anti-replay window and the epoch cache whenever:
+\begin{equation}
+  \Delta \mathrm{seq} \;<\; \min\bigl(W,\; (C - 1)E + 1\bigr) \;=\;
+  \begin{cases}
+    \min(128,\; 225) = \mathbf{128\text{ pkts}}\;(21.3\text{ frames}) & \text{if } E = 32\text{ (normal),} \\
+    \min(128,\; 57) = \mathbf{57\text{ pkts}}\;(9.5\text{ frames}) & \text{if } E = 8\text{ (hardened).}
+  \end{cases}
+  \label{eq:jitter_bound}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Let $p_{\max}$ be the authenticated packet achieving the highest sequence number $s_{\max}$ and epoch $e_{\max}$. Because every epoch spans at least $E$ packets, an earlier packet with sequence $s = s_{\max} - \Delta\mathrm{seq}$ belongs to an epoch $e \ge e_{\max} - \lceil \Delta\mathrm{seq} / E \rceil$. The ring buffer retains exact states for the contiguous interval $[e_{\max} - (C - 1),\; e_{\max}] = [e_{\max} - 7,\; e_{\max}]$ (zero holes, since intermediate epochs are inserted upon every authenticated jump). Requiring $\lceil \Delta\mathrm{seq} / E \rceil \le C - 1 = 7$ is satisfied strictly whenever $\Delta\mathrm{seq} \le (C - 1)E = 7E$ (up to $8E = 64$ packets when aligned to epoch boundaries, and guaranteed unconditionally for $\Delta\mathrm{seq} \le 56$ when $E = 8$ and $\Delta\mathrm{seq} \le 224$ when $E = 32$). Intersecting with the strict anti-replay bound $\Delta\mathrm{seq} < W = 128$ yields~\eqref{eq:jitter_bound}.
+\end{proof}
+
+Figure~\ref{fig:epoch_ring} visualizes this exact coverage envelope against the Warzone jitter regimes. Under normal cadence ($E = 32$), the 8-epoch ring buffer covers up to 256 packets---completely enclosing both the 12-frame (72-packet) jitter window and the entire 128-bit replay window. Under hardened cadence ($E = 8$), it covers 57--64 packets ($9.5$--$10.7$ frames), accommodating the 8-frame (48-packet) Phase~2 Warzone jitter with \textbf{zero drops}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig05_epoch_ring_coverage.pdf}
+  \caption{Receiver epoch-cache coverage (packets) across normal ($E = 32$) and hardened ($E = 8$) regimes comparing the legacy 2-epoch cache against the v1.0 8-epoch ring buffer (\code{EPOCH\_CACHE = 8}), overlaid with Warzone jitter spans and the 128-bit anti-replay window.}
+  \label{fig:epoch_ring}
+\end{figure}
+
+\subsection{Intermediate-Epoch Population and Forward-Secrecy Eviction Bounds}
+
+Two subtleties govern safe ring-buffer updates inside \code{Codec::decode\_impl()}:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Zero State Pollution Before Authentication:} When an incoming packet requests a future epoch $e > e_{\mathrm{cur}}$, the decoder advances a \emph{stack-local} temporary \code{EpochState cand} (wiped via \code{secure\_wipe(\&cand, sizeof(cand))} on all exit paths). Neither \code{cur} nor \code{prev\_ring} is modified until the 128-bit seal validates.
+  \item \textbf{Strict Eviction Erasure:} Once authenticated, \code{push\_prev\_epoch()} advances \code{cur} step-by-step through every skipped intermediate epoch up to $e$, invoking \code{secure\_wipe()} on \code{prev\_ring[ring\_next]} immediately before overwriting any evicted slot.
+\end{enumerate}
+
+This creates crisp, verifiable forward-secrecy guarantees:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Sender (\code{tx}):} Never populates \code{prev\_ring}. On the very first ratchet ($\mathrm{seq} = 32 \Rightarrow e = 1$), $\mathbf{ck}^{(0)}$ is overwritten in-place and absent from all $1{,}240$ bytes of \code{tx} memory.
+  \item \textbf{Receiver (\code{rx}):} Retains only $[e_{\mathrm{cur}} - 7,\; e_{\mathrm{cur}}]$. As soon as $e_{\mathrm{cur}} \ge 8$ (after $256$ packets in normal mode or $64$ packets in hardened mode), $\mathbf{ck}^{(0)}$ is evicted and zeroed via volatile writes. Compromise of \code{rx} memory cannot re-open any packet from epoch $e \le e_{\mathrm{cur}} - 8$ (verified in \code{amn256\_selftest} Section~4 and \code{amn256\_warzone\_duplex}, where $0/20$ Phase-1 captures can be re-opened from final state and zero bytes of $\mathbf{ck}^{(0)}$ persist in RAM).
+\end{itemize}

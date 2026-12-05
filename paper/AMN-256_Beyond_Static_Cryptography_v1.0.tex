@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{charter}
+\renewcommand{\ttdefault}{lmtt}
+\makeatletter
+\input{t1bch.fd}
+\DeclareFontShape{T1}{bch}{b}{it}{<-> ssub * bch/b/n}{}
+\DeclareFontShape{T1}{bch}{bx}{it}{<-> ssub * bch/b/n}{}
+\DeclareFontShape{T1}{bch}{b}{sl}{<-> ssub * bch/b/n}{}
+\DeclareFontShape{T1}{bch}{m}{sl}{<-> ssub * bch/m/it}{}
+\DeclareFontShape{T1}{bch}{m}{sc}{<-> ssub * bch/m/n}{}
+\input{t1lmtt.fd}
+\DeclareFontShape{T1}{lmtt}{m}{n}{<-> ec-lmtt10}{}
+\DeclareFontShape{T1}{lmtt}{m}{it}{<-> ec-lmtti10}{}
+\DeclareFontShape{T1}{lmtt}{b}{n}{<-> ssub * lmtt/m/n}{}
+\DeclareFontShape{T1}{lmtt}{bx}{n}{<-> ssub * lmtt/m/n}{}
+\DeclareFontShape{T1}{lmtt}{b}{it}{<-> ssub * lmtt/m/it}{}
+\input{ot1cmr.fd}
+\DeclareFontShape{OT1}{cmr}{m}{n}{<-7.5> cmr7 <7.5-9.5> cmr8 <9.5-11.5> cmr10 <11.5-> cmr12}{}
+\DeclareFontShape{OT1}{cmr}{bx}{n}{<-11.5> cmbx10 <11.5-> cmbx12}{}
+\input{omlcmm.fd}
+\DeclareFontShape{OML}{cmm}{m}{it}{<-6.5> cmmi6 <6.5-7.5> cmmi7 <7.5-9.5> cmmi8 <9.5-11.5> cmmi10 <11.5-> cmmi12}{}
+\input{omscmsy.fd}
+\DeclareFontShape{OMS}{cmsy}{m}{n}{<-6.5> cmsy6 <6.5-7.5> cmsy7 <7.5-8.5> cmsy8 <8.5-9.5> cmsy9 <9.5-> cmsy10}{}
+\makeatother
+\usepackage{microtype}
+\usepackage[top=2.3cm,bottom=2.4cm,left=2.2cm,right=2.2cm,headheight=14pt]{geometry}
+
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{booktabs,array,tabularx}
+\usepackage{graphicx,xcolor,listings,fancyhdr,enumitem,placeins,url}
+\usepackage[
+  colorlinks=true,
+  linkcolor=amnBlue,
+  urlcolor=amnTeal,
+  citecolor=amnBlue,
+  pdftitle={AMN-256: Beyond Static Cryptography -- Self-Healing, Attack-Hardening Wire Codec (v1.0)},
+  pdfauthor={Mehdi Wahbi (ORCID 0009-0007-0110-9437)},
+  pdfsubject={Resilient Wire Coding, GF(2) Erasure Healing, Authenticated Sealing, Forward Secrecy},
+  pdfkeywords={AMN-256, resilient wire codec, GF(2) erasure coding, authenticated sealing, forward secrecy, Doubt Loop, C++17}
+]{hyperref}
+
+% ==============================================================================
+% Visual Identity & Typographic Macros
+% ==============================================================================
+\definecolor{amnNavy}{HTML}{0F172A}
+\definecolor{amnBlue}{HTML}{1D4ED8}
+\definecolor{amnTeal}{HTML}{0F766E}
+\definecolor{amnAmber}{HTML}{B45309}
+\definecolor{amnRed}{HTML}{B91C1C}
+\definecolor{amnSlate}{HTML}{475569}
+\definecolor{amnBgBox}{HTML}{F8FAFC}
+\definecolor{amnWarnBg}{HTML}{FFFBEB}
+\definecolor{amnCodeBg}{HTML}{F1F5F9}
+
+\setlength{\parskip}{5.0pt}
+\setlength{\parindent}{0pt}
+\linespread{1.07}
+\emergencystretch=2.4em
+
+% Running headers and footers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{amnSlate}\textbf{AMN-256 Monograph (v1.0)}}
+\fancyhead[R]{\footnotesize\color{amnSlate}\nouppercase{\leftmark}}
+\fancyfoot[L]{\footnotesize\color{amnSlate}Mehdi Wahbi (ORCID 0009-0007-0110-9437)}
+\fancyfoot[R]{\footnotesize\color{amnNavy}\textbf{\thepage}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Theorem environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\renewcommand{\qedsymbol}{\rule{1.05ex}{1.05ex}}
+
+% Clean callout boxes (pure xcolor + lrbox + minipage, zero exotic packages)
+\newsavebox{\amnbox}
+\newcommand{\amnboxcolor}{amnBlue}
+\newenvironment{noticebox}[2][amnBlue]{%
+  \renewcommand{\amnboxcolor}{#1}%
+  \begin{lrbox}{\amnbox}%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+    \vspace{2pt}%
+    {\small\bfseries\color{#1}#2}\par\smallskip\small%
+}{%
+    \vspace{2pt}%
+    \end{minipage}%
+  \end{lrbox}%
+  \par\medskip\noindent\fcolorbox{\amnboxcolor}{amnBgBox}{\usebox{\amnbox}}\par\medskip%
+}
+
+\newenvironment{warnbox}[1]{%
+  \begin{lrbox}{\amnbox}%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+    \vspace{2pt}%
+    {\small\bfseries\color{amnAmber}#1}\par\smallskip\small%
+}{%
+    \vspace{2pt}%
+    \end{minipage}%
+  \end{lrbox}%
+  \par\medskip\noindent\fcolorbox{amnAmber}{amnWarnBg}{\usebox{\amnbox}}\par\medskip%
+}
+
+% C++17 code listings
+\lstdefinestyle{amncpp}{
+  language=C++,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries\color{amnBlue},
+  commentstyle=\itshape\color{amnSlate},
+  stringstyle=\color{amnTeal},
+  numberstyle=\tiny\color{amnSlate},
+  numbers=left,
+  numbersep=8pt,
+  backgroundcolor=\color{amnCodeBg},
+  frame=single,
+  rulecolor=\color{amnSlate!40},
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  tabsize=4,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+\lstset{style=amncpp}
+
+% Math shortcuts
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\rotl}{\operatorname{rotl}_{64}}
+\newcommand{\rotr}{\operatorname{rotr}_{64}}
+\newcommand{\SHA}{\operatorname{SHA\text{-}256}}
+\newcommand{\HMAC}{\operatorname{HMAC\text{-}SHA\text{-}256}}
+\newcommand{\PBKDF}{\operatorname{PBKDF2\text{-}HMAC\text{-}SHA\text{-}256}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\newchapter}[2][]{\clearpage\if\relax\detokenize{#1}\relax\section{#2}\else\section[#1]{#2}\fi}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE PAGE
+% ==============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{0.1cm}
+\noindent{\color{amnBlue}\rule{\linewidth}{2.4pt}}\par
+\vspace{0.3cm}
+{\footnotesize\bfseries\color{amnTeal}TECHNICAL MONOGRAPH \& REPRODUCIBLE VERIFICATION REPORT \hfill VERSION 1.0 --- DECEMBER 5, 2026}\par
+\vspace{0.75cm}
+{\Huge\bfseries\color{amnNavy} AMN-256: Beyond Static Cryptography\par}
+\vspace{0.3cm}
+{\Large\color{amnSlate} Adaptive Morphic Nucleus: A Self-Healing, Attack-Hardening Resilient Wire Codec in Zero-Dependency C++17\par}
+\vspace{0.55cm}
+\noindent{\color{amnTeal}\rule{0.42\linewidth}{1.2pt}}\par
+\vspace{0.45cm}
+
+{\large\bfseries Mehdi Wahbi}\par
+{\normalsize\color{amnSlate}Independent Researcher, Casablanca, Morocco}\par
+{\normalsize\color{amnSlate}ORCID: \href{https://orcid.org/0009-0007-0110-9437}{\texttt{0009-0007-0110-9437}}}\par
+
+\vspace{0.65cm}
+
+\begin{noticebox}[amnNavy]{Frozen Reference Artifact \& Dual-OS Verification Stamp}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\textbf{Core Header:} & \code{app\_core\_sdk/amn256\_sdk.hpp} (pure C++17, zero external dependencies) \\
+\textbf{Frozen SHA-256:} & {\scriptsize\code{42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d}} \\
+\textbf{Wire ABI:} & 72-byte naturally aligned \code{WirePacket} (\code{alignof == 8}, zero padding) \\
+\textbf{Static Footprint:} & \code{sizeof(Codec) = 1,240 B}, \code{sizeof(Session) = 2,624 B} ($O(1)$, zero data-plane heap) \\
+\textbf{macOS Check:} & Apple Clang (\code{-O3 -Wall -Wextra -Werror}) + strict \code{UBSan}: 100\% PASS \\
+\textbf{Linux Check:} & Linux 6.12.105+ \code{x86\_64}, \code{g++ 12.2.0} (\code{-O3}, \code{UBSan}, \textbf{ASan+UBSan}): 100\% PASS \\
+\textbf{Licensing:} & Code: \textbf{Apache-2.0} \quad|\quad Monograph \& Documentation: \textbf{CC-BY-4.0} \\
+\end{tabularx}
+\end{noticebox}
+
+\vspace{0.2cm}
+
+\begin{warnbox}{Experimental Research Prototype \& Cryptanalytic Audit Notice}
+\textbf{AMN-256 is an experimental research prototype} exploring the unification of block encryption, algebraic $\F_2^{64}$ erasure healing, authenticated header sealing, causal epoch forward secrecy, and reactive tampering mitigation inside a single 72-byte wire frame. While its embedded SHA-256, HMAC-SHA-256, and PBKDF2-HMAC-SHA-256 primitives are verified against official NIST/RFC test vectors and the implementation passes exhaustive dual-OS red-team, statistical, and sanitizer suites, its internal non-linear round mixer (\code{field\_with\_epoch()}) and 128-bit seal (\code{seal128()}) have \textbf{not yet undergone independent third-party cryptanalysis}. Furthermore, v1.0 bootstraps from a pre-shared passphrase rather than an ephemeral post-quantum key exchange (\code{X25519 + ML-KEM-768}). \textbf{Do not deploy AMN-256 v1.0 in production} prior to external cryptographic audit and ephemeral key-establishment integration.
+\end{warnbox}
+
+\vfill
+\noindent{\color{amnSlate}\rule{\linewidth}{0.6pt}}\par
+\vspace{0.1cm}
+{\footnotesize\color{amnSlate}Companion Open Research Repository: \code{AMN-256\_Public\_Lab/} (pure C++17 verification laboratory, 1-command reproduction via \code{./verify.sh}). Strictly self-contained; excludes all external projects and private application layers.}
+\end{titlepage}
+
+% ==============================================================================
+% ABSTRACT & FRONT MATTER
+% ==============================================================================
+\clearpage
+\thispagestyle{plain}
+
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+Modern secure communication stacks---including TLS~1.3, WireGuard, Signal, NIST SP~800-232 (Ascon), and QUIC---maintain rigid architectural boundaries between cryptographic protection, forward error correction (FEC), and transport congestion or retransmission control. Under this separation, a single corrupted bit or lost sub-block invalidates the entire frame, forcing round-trip retransmissions that stall real-time voice playout on degraded cellular, satellite, or ad-hoc wireless links. Simultaneously, key rotation cadences operate on static packet or time schedules that remain indifferent to active on-path forgery floods.
+
+This monograph presents \textbf{AMN-256} (\emph{Adaptive Morphic Nucleus}), an experimental, zero-dependency C++17 wire codec and resilient session protocol that unifies encryption, algebraic erasure healing, authenticated header sealing, epoch-granularity forward secrecy, and reactive attack hardening inside a naturally 8-byte-aligned \textbf{72-byte wire frame} (\code{WirePacket}, \code{alignof == 8}, zero heap allocation in the data plane). Each 16-byte plaintext block undergoes a 12-round balanced Feistel transformation driven by a domain-separated, epoch-evolving mixer (\code{field\_with\_epoch()}) coupled to a fixed-point Q24 bistable dynamical state and a one-way $\SHA$ chain-key ratchet. The resulting 128-bit ciphertext $(c_L, c_R)$ is projected onto four 64-bit $\F_2^{64}$ branches $(B_0, B_1, B_2, B_3)$ incorporating a coprime cyclic rotation $\rotl(c_R, 17)$. We prove that $\gcd(17, 64) = 1$ renders the difference operator $T_{17}(x) = x \oplus \rotl(x, 17)$ a single-cycle rank-63 linear map over $\F_2^{64}$ whose two-element kernel is uniquely disambiguated in constant time by a 128-bit seal (\code{seal128()}). Consequently, any 2 of the 4 branches algebraically reconstruct exact plaintext---healing up to \textbf{50\% branch erasure or silent 1--2 branch active tampering} without retransmission. Every header field except \code{valid\_mask} (deliberately unsealed to permit link-layer erasure marking) is cryptographically bound into the seal.
+
+To sustain resilient real-time delivery under adversarial conditions, AMN-256 integrates four session-level defenses: (1)~an embedded FIPS~180-4 / RFC~4231 / RFC~8018 3-way authenticated \code{HELLO} handshake (56~B) deriving fresh keys, 128-bit salts, and 32-bit \code{session\_tag} values per session; (2)~an \textbf{8-epoch sliding receiver ring buffer} (\code{EPOCH\_CACHE = 8}, \code{secure\_wipe()} on every eviction) paired with a 128-bit anti-replay window that absorbs 12-frame (72-packet) normal-mode jitter and 8-frame (48-packet) hardened-mode jitter with zero frame drops; (3)~a wired \emph{Doubt Loop} that detects sustained forgery rates and propagates a sealed \code{regime\_flag} to accelerate peer epoch rotation $4\times$ ($32 \to 8$ packets/epoch, relaxing after 512 clean packets); and (4)~an authenticated-refill CPU anti-amplification budget (\code{spec\_credit}) with a protected 16-credit blackout reserve that reduces wasted epoch advances from $128\times$ to $0.001$--$0.003$ advances per forged packet under flood ($0.776$ under mixed live traffic).
+
+The frozen reference core (\code{amn256\_sdk.hpp}, SHA-256 \code{42e542c1cf4d...}) is independently verified across two operating systems and compilers: macOS Apple Clang (\code{-O3 -Wall -Wextra -Werror} + strict \code{UBSan}) and Linux~6.12 \code{x86\_64} GCC~12.2.0 (\code{-O3} + \code{ASan+UBSan}). All suites pass 100\% with zero memory leaks and zero undefined behavior: 79/79 unit and KAT checks, 17/17 Red-Team telecom vectors ($25{,}000+$ active attacks, 0 unauthorized acceptances), 5/5 exhaustive statistical and UDP tunnel benchmarks ($7.08\text{ MB/s}$ round-trip, $4.3\text{ MB/s}$ 5~MB UDP tunnel under 50\% loss, Shannon entropy $7.99979/8$), and a 120-second full-duplex \emph{Warzone} voice stress test ($72{,}000$ packets, $5{,}966/5{,}966$ $A\to B$ and $5{,}975/5{,}975$ $B\to A$ exact stateless IMA-ADPCM frames, 0 drops, $0/11{,}550$ active attacks accepted, completing in $0.23\text{ s}$ on Linux \code{-O3} and $0.76\text{ s}$ under \code{ASan+UBSan}). We conclude with an unvarnished analysis of current security boundaries---including the absence of independent cryptanalysis, passphrase offline dictionary exposure, 4.5$\times$ wire expansion, and concrete research levers for production readiness.
+
+\clearpage
+\setcounter{tocdepth}{2}
+{\setlength{\parskip}{1.0pt}\small\tableofcontents}
+\clearpage
+{\setlength{\parskip}{1.5pt}\small\listoffigures}
+\clearpage
+{\setlength{\parskip}{1.5pt}\small\listoftables}
+
+% ==============================================================================
+% MAIN MONOGRAPH SECTIONS
+% ==============================================================================
+\input{sections/sec01_executive}
+\input{sections/sec02_sota}
+\input{sections/sec03_wire_memory}
+\input{sections/sec04_algebraic_core}
+\input{sections/sec05_epoch_fs}
+\input{sections/sec06_handshake_doubt}
+\input{sections/sec07_verification}
+\input{sections/sec08_organs}
+\input{sections/sec09_boundaries_roadmap}
+\input{sections/sec10_appendices}
+
+\end{document}

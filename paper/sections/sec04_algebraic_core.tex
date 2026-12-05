@@ -1,0 +1,178 @@
+\newchapter[Algebraic Core and 4-Branch GF(2) Projection]{Algebraic Core, 4-Branch $\F_2^{64}$ Projection, and Seal Oracle}
+\label{sec:algebra}
+
+\subsection{Domain-Separated Non-Linear Round Field (\code{field\_with\_epoch})}
+
+All symmetric operations inside a given causal epoch $e$---Feistel round functions, erasure-branch whitening masks, and the 128-bit authentication seal---invoke a single deterministic keyed pseudorandom function
+\begin{equation}
+  F_{\mathrm{AMN}} : \mathcal{S}_{\mathrm{ep}} \times \F_2^{64} \times \mathbb{N} \times \mathbb{Z}_{2^{64}} \to \F_2^{64},
+  \qquad (st, R, r_{\mathrm{dom}}, \mathrm{seq}) \mapsto \code{field\_with\_epoch}(st, R, r_{\mathrm{dom}}, \mathrm{seq}),
+\end{equation}
+where $st = (e, \mathbf{ck}, \mathbf{g}, \mathbf{V}, \mathbf{u}) \in \mathcal{S}_{\mathrm{ep}}$ is the immutable 136-byte epoch state, $R \in \F_2^{64}$ is the 64-bit input word, $r_{\mathrm{dom}}$ is an explicit domain separator, and $\mathrm{seq} \in \mathbb{Z}_{2^{64}}$ is the packet sequence tweak. Table~\ref{tab:domains} lists the non-overlapping domain partition.
+
+\begin{table}[htbp]
+\centering
+\caption{Explicit domain separation constants $r_{\mathrm{dom}}$ passed to \code{field\_with\_epoch()}.}
+\label{tab:domains}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Domain Range $r_{\mathrm{dom}}$} & \textbf{Protocol Role} & \textbf{Input $R$} \\
+\midrule
+$0, 1, \dots, 11$ & 12-round Feistel core (\code{enc128} / \code{dec128}) & Active 64-bit Feistel half $R_r$ \\
+$101$ & Branch $B_2$ whitening mask $m_2$ & Constant \code{0xA5A5A5A5A5A5A5A5} \\
+$102$ & Branch $B_3$ whitening mask $m_3$ & Constant \code{0x5A5A5A5A5A5A5A5A} \\
+$200, 201$ & First 64 bits of 128-bit seal (\code{seal0}) & $c_L \oplus t$, \; $c_R \oplus \rotl(t, 13)$ \\
+$202, 203$ & Second 64 bits of 128-bit seal (\code{seal1}) & $c_R \oplus h_0$, \; $c_L \oplus \rotl(h_0, 29)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Internal Mixing Equations}
+Let $C_1 = \code{0x9e3779b97f4a7c15}$, $C_2 = \code{0xbf58476d1ce4e5b9}$, $C_3 = \code{0x94d049bb133111eb}$, $C_4 = \code{0xd6e8feb86659fd93}$, and $Q = 2^{24}$. First, a direction-bound domain tag is formed:
+\begin{equation}
+  d_{\mathrm{tag}} = (\mathrm{dir} \ll 56) \oplus \bigl(r_{\mathrm{dom}} \cdot C_2 \bmod 2^{64}\bigr).
+\end{equation}
+Four 64-bit working lanes $\mathbf{s}^{(0)} = (s_0, s_1, s_2, s_3)$ are initialized from $R$, the epoch chain key $\mathbf{ck} = (ck_0, ck_1, ck_2, ck_3)$, the morphic state $\mathbf{u} = (u_0, u_1, u_2, u_3)$, and $\mathrm{seq}$:
+\begin{align}
+  s_0 &= R \oplus ck_0 \oplus u_0 \oplus (\mathrm{seq} \cdot C_1) \oplus d_{\mathrm{tag}}, \\
+  s_1 &= \rotl(R, 19) \oplus ck_1 \oplus u_1 \oplus \rotl(\mathrm{seq}, 23) \oplus (d_{\mathrm{tag}} \cdot C_3), \\
+  s_2 &= \rotl(R, 37) \oplus ck_2 \oplus u_2 \oplus (\mathrm{seq} \cdot C_4) \oplus \rotl(ck_0, 31), \\
+  s_3 &= \rotl(R, 53) \oplus ck_3 \oplus u_3 \oplus \rotl(\mathrm{seq}, 41) \oplus \rotl(ck_1, 47).
+\end{align}
+Local Q24 copies $\tilde{g}_m \leftarrow g_m$ and $\tilde{V}_m \leftarrow V_m$ ($m \in \{0,1,2,3\}$) are initialized from $st$ (so \code{field\_with\_epoch()} is strictly \code{const} and side-effect-free), along with the initial accumulator $\mathrm{acc} = s_0 \oplus \rotl(s_1, 11) \oplus \rotl(s_2, 29) \oplus \rotl(s_3, 47)$. For two sequential sweeps $w \in \{0, 1\}$ and four lanes $m \in \{0, 1, 2, 3\}$:
+\begin{align}
+  \mathrm{lane} &= (\mathrm{acc} \gg 16m) \bmod 2^{16}, \\
+  \mathrm{score} &= \Bigl(\mathrm{lane} \cdot \bigl((ck_m \gg ((17w + 13m) \bmod 32)) \mid 1\bigr)\Bigr) \oplus s_m \oplus u_{(m+w)\bmod 4}, \\
+  z_q &= (\mathrm{score} \bmod 2^{24}) - 2^{23}, \qquad \tilde{V}_m \leftarrow \lfloor 7\tilde{V}_m / 8 \rfloor + |z_q|, \\
+  \mathrm{sp} &= \begin{cases}
+    +1\;\;(\tilde{V}_m \leftarrow \tilde{V}_m - Q) & \text{if } \tilde{V}_m \ge Q,\\
+    -1\;\;(\tilde{V}_m \leftarrow 0) & \text{if } \tilde{V}_m < Q/4,\\
+    0 & \text{otherwise,}
+  \end{cases} \\
+  \Delta g &= \left\lfloor \frac{\tilde{g}_m \cdot (Q - \lfloor \tilde{g}_m^2 / Q \rfloor)}{8 Q} \right\rfloor + \left\lfloor \frac{\bigl(\mathrm{sgn}_{+}(\mathrm{sp})\cdot Q - \tilde{g}_m\bigr)}{16} \right\rfloor, \qquad \tilde{g}_m \leftarrow \operatorname{clamp}_{[-Q, Q]}(\tilde{g}_m + \Delta g), \\
+  \mathrm{mix} &= \Bigl((\tilde{g}_m + Q) \oplus \rotl(\mathrm{score}, 17 + 7m)\Bigr) \cdot C_3 \bmod 2^{64}, \\
+  s_m &\leftarrow \rotl(s_m \oplus \mathrm{mix},\; 21 + 3m), \qquad \mathrm{acc} \leftarrow \mathrm{acc} \oplus \rotl\bigl(\mathrm{mix} \oplus s_{(m+2)\bmod 4},\; 23 + 5m\bigr),
+\end{align}
+where $\mathrm{sgn}_{+}(\mathrm{sp}) = +1$ if $\mathrm{sp} \ge 0$ and $-1$ otherwise. Finally, $\mathrm{acc}$ passes through the bijective 64-bit SplitMix64 avalanche finalizer:
+\begin{equation}
+  \mathrm{acc} \leftarrow (\mathrm{acc} \oplus (\mathrm{acc} \gg 30)) \cdot C_2;\quad
+  \mathrm{acc} \leftarrow (\mathrm{acc} \oplus (\mathrm{acc} \gg 27)) \cdot C_3;\quad
+  \mathrm{acc} \leftarrow \mathrm{acc} \oplus (\mathrm{acc} \gg 31).
+\end{equation}
+Each invocation executes $2 \times 4 = 8$ coupled non-linear integer ARX+Q24 lane updates without branches on floating-point rounding modes, guaranteeing bit-identical outputs across \code{x86\_64} and \code{ARM64}.
+
+\subsection{12-Round Balanced Feistel Network (\code{enc128} / \code{dec128})}
+
+Given a 16-byte plaintext parsed as $(L_0, R_0) \in \F_2^{64} \times \F_2^{64}$, encryption applies 12 balanced Feistel rounds for $r = 0, 1, \dots, 11$:
+\begin{equation}
+  L_{r+1} = R_r, \qquad R_{r+1} = L_r \oplus F_{\mathrm{AMN}}(st, R_r, r, \mathrm{seq}),
+  \label{eq:feistel_enc}
+\end{equation}
+yielding ciphertext $(c_L, c_R) = (L_{12}, R_{12})$. Decryption reverses the round indices $r = 11, 10, \dots, 0$:
+\begin{equation}
+  R_r = L_{r+1}, \qquad L_r = R_{r+1} \oplus F_{\mathrm{AMN}}(st, L_{r+1}, r, \mathrm{seq}).
+  \label{eq:feistel_dec}
+\end{equation}
+
+\begin{proposition}[Exact Invertibility of \code{enc128} / \code{dec128}]
+For every epoch state $st$, sequence number $\mathrm{seq}$, and block $(L_0, R_0) \in \F_2^{64} \times \F_2^{64}$, $\code{dec128}(st, \code{enc128}(st, L_0, R_0, \mathrm{seq}), \mathrm{seq}) = (L_0, R_0)$, regardless of whether $F_{\mathrm{AMN}}$ itself is invertible.
+\end{proposition}
+
+\begin{proof}
+At round $r$, substituting $L_{r+1} = R_r$ and $R_{r+1} = L_r \oplus F_{\mathrm{AMN}}(st, R_r, r, \mathrm{seq})$ into~\eqref{eq:feistel_dec} yields $R_{r+1} \oplus F_{\mathrm{AMN}}(st, L_{r+1}, r, \mathrm{seq}) = L_r \oplus F_{\mathrm{AMN}}(st, R_r, r, \mathrm{seq}) \oplus F_{\mathrm{AMN}}(st, R_r, r, \mathrm{seq}) = L_r$ because XOR is involutive over $\F_2^{64}$ and $F_{\mathrm{AMN}}$ is purely functional (\code{const} on $st$). Induction from $r = 11$ down to $0$ completes the proof.
+\end{proof}
+
+\subsection{4-Branch $\F_2^{64}$ Erasure Projection and Invertibility Proof}
+
+To embed intra-packet resilience against up to $50\%$ branch erasure or silent 1--2 branch corruption directly inside the 72-byte wire frame, the encoder derives two sequence- and epoch-bound 64-bit whitening masks:
+\begin{equation}
+  m_2 = F_{\mathrm{AMN}}(st, \code{0xA5A5A5A5A5A5A5A5}, 101, \mathrm{seq}), \qquad
+  m_3 = F_{\mathrm{AMN}}(st, \code{0x5A5A5A5A5A5A5A5A}, 102, \mathrm{seq}),
+\end{equation}
+and computes four 64-bit wire branches $(B_0, B_1, B_2, B_3) \in (\F_2^{64})^4$:
+\begin{align}
+  B_0 &= c_L, \\
+  B_1 &= c_R, \\
+  B_2 &= c_L \oplus c_R \oplus m_2, \\
+  B_3 &= c_L \oplus \rotl(c_R, 17) \oplus m_3.
+\end{align}
+
+Note that $(B_0, B_1)$ are systematic branches while $(B_2, B_3)$ are masked parity projections. Whitening $(B_2, B_3)$ with $(m_2, m_3)$ prevents an eavesdropper without the session key from algebraically canceling $c_L$ via $B_2 \oplus B_3$ to expose linear relations on $c_R$, and ensures that all four branches appear statistically indistinguishable from uniform random 64-bit words on the wire.
+
+\subsubsection{Algebraic Recovery Across All Six 2-of-4 Branch Pairs}
+There are $\binom{4}{2} = 6$ unordered pairs of surviving branches. Five pairs yield immediate closed-form recovery in $O(1)$ bitwise operations:
+\begin{align}
+  (B_0, B_1):&\quad c_L = B_0,\qquad c_R = B_1, \\
+  (B_0, B_2):&\quad c_L = B_0,\qquad c_R = B_0 \oplus B_2 \oplus m_2, \\
+  (B_1, B_2):&\quad c_L = B_1 \oplus B_2 \oplus m_2,\qquad c_R = B_1, \\
+  (B_0, B_3):&\quad c_L = B_0,\qquad c_R = \rotr(B_0 \oplus B_3 \oplus m_3,\; 17), \\
+  (B_1, B_3):&\quad c_L = \rotl(B_1, 17) \oplus B_3 \oplus m_3,\qquad c_R = B_1.
+\end{align}
+The sixth pair, $(B_2, B_3)$---which arises whenever \emph{both} systematic branches $B_0$ and $B_1$ are destroyed (\code{valid\_mask = 0x0C}) or silently corrupted---eliminates $c_L$ by XORing the unmasked parities:
+\begin{equation}
+  \mathrm{rhs} \;:=\; (B_2 \oplus m_2) \oplus (B_3 \oplus m_3) \;=\; c_R \oplus \rotl(c_R, 17).
+  \label{eq:t17}
+\end{equation}
+The exact solvability of~\eqref{eq:t17} is guaranteed by the following theorem.
+
+\begin{theorem}[Rank-63 Single-Cycle Invertibility of $T_{17}$ over $\F_2^{64}$]
+\label{thm:t17}
+Define the $\F_2$-linear operator $T_{17} : \F_2^{64} \to \F_2^{64}$ by $T_{17}(x) = x \oplus \rotl(x, 17)$, where bit $k \in \mathbb{Z}_{64}$ of $\rotl(x, 17)$ equals bit $(k - 17) \bmod 64$ of $x$. Because $\gcd(17, 64) = 1$:
+\begin{enumerate}[leftmargin=1.6em]
+  \item The permutation $\pi(k) = (k + 17) \bmod 64$ is a single Hamiltonian cycle of length $64$ on $\mathbb{Z}_{64}$.
+  \item $\ker(T_{17}) = \{0,\; \mathbf{1}_{64}\}$ where $\mathbf{1}_{64} = \code{0xFFFFFFFFFFFFFFFF}$, so $\dim_{\F_2}\ker(T_{17}) = 1$ and $\operatorname{rank}_{\F_2}(T_{17}) = 63$.
+  \item Every valid right-hand side $\mathrm{rhs} \in \operatorname{im}(T_{17})$ satisfies the even-parity condition $\bigoplus_{k=0}^{63} \mathrm{rhs}_k = 0$ and admits \textbf{exactly two solutions} $\{x^{(0)}, x^{(1)}\} \subset \F_2^{64}$ with $x^{(1)} = x^{(0)} \oplus \mathbf{1}_{64}$, deterministically reconstructed in 63 bit-steps by fixing $x_0 \in \{0, 1\}$ and iterating
+  \begin{equation}
+    x_{(k + 17)\bmod 64} = x_k \oplus \mathrm{rhs}_{(k + 17)\bmod 64} \qquad (63\text{ steps from } k = 0).
+    \label{eq:chain_recurrence}
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Identify $\F_2^{64}$ with the quotient polynomial ring $R = \F_2[z] / (z^{64} - 1)$, where $x = \sum_{k=0}^{63} x_k z^k$ and $\rotl(x, 17)$ corresponds to multiplication by $z^{17} \pmod{z^{64} - 1}$. Thus $T_{17}(x) \equiv (1 + z^{17}) x \pmod{z^{64} - 1}$. Because we are in characteristic $2$, $z^{64} - 1 = (z + 1)^{64}$. Meanwhile, since $\gcd(17, 64) = 1$, $17$ is odd, so in $\F_2[z]$:
+\begin{equation}
+  \gcd(1 + z^{17},\; z^{64} - 1) = \gcd\bigl(1 + z^{17},\; (1 + z)^{64}\bigr).
+\end{equation}
+The formal derivative of $1 + z^{17}$ over $\F_2[z]$ is $17 z^{16} \equiv z^{16} \pmod 2$, which vanishes only at $z = 0 \neq 1$. Therefore $z = 1$ is a \emph{simple} root of $1 + z^{17}$ (multiplicity~1), which implies
+\begin{equation}
+  \gcd(1 + z^{17},\; z^{64} - 1) = 1 + z.
+\end{equation}
+Consequently, $x \in \ker(T_{17})$ if and only if $(z^{64} - 1)/(1 + z) = 1 + z + z^2 + \dots + z^{63}$ divides $x$ in $\F_2[z]$, leaving only the two polynomials $0$ and $\sum_{k=0}^{63} z^k = \mathbf{1}_{64}$. Hence $\dim \ker(T_{17}) = 1$ and $\operatorname{rank}(T_{17}) = 64 - 1 = 63$.
+
+Explicitly in coordinates, $(T_{17}(x))_j = x_j \oplus x_{(j-17)\bmod 64} = \mathrm{rhs}_j$. Setting $j = (k + 17) \bmod 64$ gives $x_{(k+17)\bmod 64} = x_k \oplus \mathrm{rhs}_{(k+17)\bmod 64}$. Because $\gcd(17, 64) = 1$, the additive subgroup generated by $17$ in $\mathbb{Z}_{64}$ has order $64 / \gcd(17, 64) = 64$, so starting from $k = 0$ and stepping $k \leftarrow (k + 17) \bmod 64$ visits all $63$ remaining indices exactly once before returning to $0$ (Figure~\ref{fig:gf2_recovery}b). Choosing $x_0 = 0$ yields $x^{(0)}$; choosing $x_0 = 1$ flips every bit along the cycle, yielding $x^{(1)} = x^{(0)} \oplus \mathbf{1}_{64}$. For each candidate $t_R \in \{x^{(0)}, x^{(1)}\}$, the paired left half is uniquely $t_L = t_R \oplus B_2 \oplus m_2$.
+\end{proof}
+
+\begin{remark}[Why Non-Coprime Rotations Fail]
+Had the rotation constant been even---say $r = 16$---then $\gcd(16, 64) = 16$ would partition $\mathbb{Z}_{64}$ into $16$ disjoint 4-bit cycles, giving $\dim \ker(T_{16}) = 16$ and $2^{16} = 65{,}536$ ambiguous candidates instead of $2$. Choosing a coprime odd rotation ($17$) minimizes kernel ambiguity to the theoretical lower bound $\dim = 1$ (since $T_r(\mathbf{1}_{64}) = 0$ for every cyclic rotation $r$) while simultaneously providing strong cross-byte diffusion (spanning 2 bytes + 1 bit).
+\end{remark}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig04_gf2_recovery.pdf}
+  \caption{Algebraic 2-of-4 erasure recovery: (a)~all six surviving branch pairs and their exact reconstruction equations; (b)~the Hamiltonian single-cycle chord diagram $k \mapsto (k + 17) \bmod 64$ illustrating Theorem~\ref{thm:t17}.}
+  \label{fig:gf2_recovery}
+\end{figure}
+
+\subsection{Constant-Time 128-Bit Seal Oracle and Deliberate Exclusion of \code{valid\_mask}}
+
+The 128-bit seal $(s_0, s_1) = \code{seal128}(st, c_L, c_R, \mathrm{seq}, \mathrm{tag}, \mathrm{pkt\_type}, \mathrm{regime})$ binds the ciphertext block and all security-critical header metadata into two 64-bit authentication words:
+\begin{align}
+  \mathrm{hdr} &= \mathrm{tag} \;\mid\; (\mathrm{regime} \ll 32) \;\mid\; (\mathrm{dir} \ll 40) \;\mid\; (\mathrm{pkt\_type} \ll 48), \\
+  t &= \Bigl(\bigl(\mathrm{hdr} \oplus \rotl(st.\mathrm{epoch\_id}, 32)\bigr) \cdot \code{0x517cc1b727220a95}\Bigr), \qquad t \leftarrow t \oplus (t \gg 29), \\
+  h_0 &= F_{\mathrm{AMN}}(st, c_L \oplus t, 200, \mathrm{seq}) \oplus \rotl\bigl(F_{\mathrm{AMN}}(st, c_R \oplus \rotl(t, 13), 201, \mathrm{seq}),\; 19\bigr), \\
+  h_1 &= F_{\mathrm{AMN}}(st, c_R \oplus h_0, 202, \mathrm{seq}) \oplus \rotl\bigl(F_{\mathrm{AMN}}(st, c_L \oplus \rotl(h_0, 29), 203, \mathrm{seq}),\; 37\bigr).
+\end{align}
+At the decoder, each candidate $(x, y)$ produced by a surviving branch pair is verified in constant time via bitwise accumulation:
+\begin{equation}
+  \mathrm{diff} = (h_0 \oplus p.\mathrm{seal0}) \;\mid\; (h_1 \oplus p.\mathrm{seal1}), \qquad \text{accept} \iff \mathrm{diff} == 0.
+\end{equation}
+Across all six pairs (5 direct pairs + 2 candidates for $(B_2, B_3)$), the decoder evaluates at most \textbf{7 seal checks} in the worst case (and exactly \textbf{1 seal check} on clean packets via the fast path $(B_0, B_1)$). Assuming \code{seal128()} behaves as a 128-bit pseudorandom MAC, the probability that any forged or 3-branch-corrupted packet passes any of the 7 candidate checks is bounded by $7 \cdot 2^{-128} < 2^{-125.1}$.
+
+\begin{proposition}[Soundness of Leaving \code{valid\_mask} Unsealed]
+\label{prop:valid_mask}
+Because \code{valid\_mask} is excluded from \code{seal128()}, an intermediate relay or link-layer driver may legitimately clear bits corresponding to lost or CRC-failed branches (e.g., setting \code{0x0F} $\to$ \code{0x0C}) without invalidating the packet. Conversely, an on-path adversary manipulating \code{valid\_mask} can \emph{never} cause the receiver to accept altered plaintext or tampered sealed header fields: clearing bits can only restrict the subset of candidate pairs tested (at worst causing packet drop, which an on-path attacker can always accomplish by dropping the datagram), while setting bits merely instructs the decoder to check additional pairs that still must satisfy the full 128-bit seal over $(c_L, c_R, \mathrm{tag}, \mathrm{seq}, \mathrm{epoch}, \mathrm{dir}, \mathrm{pkt\_type}, \mathrm{regime})$.
+\end{proposition}
+
+Both properties---rejection of 1-bit flips on every sealed header field (\code{session\_tag}, \code{regime\_flag}, \code{pkt\_type}, \code{dir}, \code{seq\_id}, \code{epoch\_id}, \code{seal}) and exact acceptance under \code{valid\_mask} mutations (\code{0x0F} $\to$ \code{0x0C} and \code{0x03})---are verified exhaustively in Section~3 of \code{amn256\_selftest.cpp}.

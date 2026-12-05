@@ -1,0 +1,22 @@
+name: AMN-256 Dual-OS Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  linux-gcc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run full verification (GCC -O3, bench, organs, ASan + UBSan + TSan)
+        run: ./verify.sh --full
+
+  macos-clang:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run verification (Apple Clang -O3, organs, UBSan)
+        run: ./verify.sh

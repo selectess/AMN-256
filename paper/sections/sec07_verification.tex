@@ -1,0 +1,138 @@
+\newchapter[Dual-OS Verification (macOS Clang \& Linux GCC 12)]{Dual-OS Experimental Verification: macOS Clang and Linux GCC 12.2 + ASan/UBSan}
+\label{sec:verification}
+
+\subsection{Dual-Platform Verification Methodology and Sanitizer Discipline}
+
+To rule out compiler-specific assumptions, undefined behavior, endian/alignment hazards, and memory-safety defects, the frozen core (\code{app\_core\_sdk/\allowbreak amn256\_sdk.hpp}, frozen SHA-256 \code{42e542c1cf4d...}) and its complete C++17 verification laboratory were compiled and executed independently across two distinct operating systems, CPU architectures, and compiler stacks:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Platform A (macOS / Apple Clang):} \code{c++ -std=c++17 -O3 -Wall -Wextra -Werror} plus strict UndefinedBehaviorSanitizer (\code{-O1 -g -fsanitize=undefined} and \code{-fno-sanitize-\allowbreak recover=undefined}).
+  \item \textbf{Platform B (Linux 6.12.105+ \code{x86\_64}, Debian GCC 12.2.0):} \code{g++ -std=c++17 -O3 -Wall -Wextra -Werror}, strict UBSan, and combined AddressSanitizer + UBSan (\code{-fsanitize=address,\allowbreak undefined}, \code{-fno-sanitize-\allowbreak recover=undefined}), verifying zero heap leaks, zero out-of-bounds accesses, zero stack overflows, and zero signed/shift UB across every test vector (verbatim log in \code{docs/\allowbreak LINUX\_\allowbreak GCC12\_\allowbreak ASAN\_\allowbreak VALIDATION\_\allowbreak LOG.txt}).
+\end{itemize}
+
+Dual-compiler cross-validation proved concretely valuable before freezing v1.0. Specifically, Linux GCC~12.2 exposed three real defects invisible in early single-host testing: (1)~a strict \code{-Werror=misleading-indentation} compile error in \code{amn256\_telecom\_redteam.cpp}; (2)~the 2-epoch receiver cache dropping $1{,}290$ frames under 12-frame (72-packet) UDP jitter in Phase~1 of the Warzone stress test---fixed permanently by \code{EPOCH\_CACHE = 8}; and (3)~a mixed-traffic refill leak in the original \code{spec\_credit} bucket ($17.028$ wasted advances/heavy forgery)---fixed permanently by authenticated-only credit refilling ($0.776$ in mixed Warzone, $0.001$--$0.003$ under pure flood).
+
+Table~\ref{tab:dual_os_matrix} summarizes the complete dual-OS pass matrix across all 10 binaries and sanitizer profiles. Every deterministic output---entropy, $\chi^2$, avalanche percentages, audio SNR, ratchet counts, and attack rejection tallies---is \textbf{bit-for-bit identical} between Apple Clang and Linux GCC~12.2.0.
+
+\begin{table}[htbp]
+\centering
+\caption[Dual-OS verification matrix on frozen amn256\_sdk.hpp]{Dual-OS verification matrix on frozen \code{amn256\_sdk.hpp} (SHA-256 \code{42e542c1cf4d...}).}
+\label{tab:dual_os_matrix}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}p{3.1cm} c c c X@{}}
+\toprule
+\textbf{Suite / Binary} & \textbf{macOS Clang} & \textbf{Linux GCC 12} & \textbf{ASan / UBSan} & \textbf{Headline Bit-Identical Metrics} \\
+\midrule
+\code{amn256\_selftest} & 79/79 PASS & 79/79 PASS & \textbf{79/79 PASS} & 7 KATs, 2-of-4 healing, 8-epoch ring, 128-bit window, 4-thread \code{LockedSession} (10k pkts), $0.001$ adv/pkt \\
+\code{amn256\_verify\_morphism} & 4/4 PASS & 4/4 PASS & UBSan PASS & \code{morph\_u} avalanche $50.03\%$, $0/1{,}000$ cross-decode, 20k diff bias $0.0091$, parity $0.0028$, $H=7.99984$ \\
+\code{test\_p2p\_2phones\_direct} & 6/6 PASS & 6/6 PASS & UBSan PASS & $3\times 56$~B handshake, 40/40 UTF-8 (50\% loss), $0/2{,}000$ forged, 366/366 bit-exact voice frames \\
+\code{test\_voice\_sdk} & 3/3 PASS & 3/3 PASS & UBSan PASS & 5,215/5,215 20~ms frames (104.3~s), SNR $23.22\text{ dB}$, 977 ratchets, $0.11\text{ ms}$/frame ($180\times$ real-time) \\
+\code{amn256\_telecom\_redteam} & 17/17 PASS & 17/17 PASS & \textbf{17/17 PASS} & 11 attack vectors ($25{,}000+$ attacks, \textbf{0 accepted}), V11 $0.003$ adv/pkt, 2,980/2,980 handover frames \\
+\code{amn256\_forensic\_trace} & 7/7 PASS & 7/7 PASS & UBSan PASS & 50\% erasure healed, silent B1 flip healed, \code{regime\_flag} rejected, Hamming $50.07\%$, 0 RIFF/WAVE leaks \\
+\code{amn256\_warzone\_duplex} & 10/10 PASS & 10/10 PASS & \textbf{10/10 PASS} & 120~s full-duplex ($72{,}000$ pkts), \textbf{0 drops}, $0/11{,}550$ attacks, $0.776$ amp, $H=7.99984$, $0.23\text{ s}$ / $0.76\text{ s}$ \\
+\code{amn256\_exhaustive\_bench} & 5/5 PASS & 5/5 PASS & --- & 1~MB zeros $7.08\text{ MB/s}$ ($2.16\text{ }\mu\text{s/pkt}$ Linux), $H=7.99979$, 5.0~MB UDP $312{,}562/312{,}562$ ($4.3\text{ MB/s}$) \\
+\code{organs\_historical} (6) & 6/6 PASS & 6/6 PASS & --- & Deterministic telemetry on frozen \code{sample\_1kb.txt} (Section~\ref{sec:organs}) \\
+\code{amn256\_c\_bridge.cpp} & 0 warns & 0 warns & --- & Clean \code{-Werror} pure C ABI object (\code{e16ef2cb9208...}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Statistical Randomness, Avalanche, and Differential / Linear Audits}
+
+Figure~\ref{fig:crypto_quality} plots the raw empirical distributions extracted directly from frozen \code{amn256\_sdk.hpp} across three independent cryptographic-quality tests:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{1~MB All-Zero Plaintext Audit (65,536 Blocks):} Encrypting $1{,}048{,}576$ consecutive zero bytes tests whether constant plaintext exposes static S-box cycles, epoch-boundary periodicity, or linear artifacts. The output ciphertext stream achieves Shannon entropy $H = 7.99979 / 8.00000\text{ bits/byte}$ (and $H = 7.99984 / 8.00000$ over the independent \code{verify\_morphism} and $72{,}000$-packet Warzone streams), Pearson $\chi^2 = 312.3$ / $227.8$ ($\mathrm{df} = 255$, well inside standard acceptance bounds), and lag-1 byte autocorrelation $r_1 = 0.00049$.
+  \item \textbf{Single-Bit Input, Key, Salt, and Morph-State Avalanche:} Flipping 1~bit in the 256-bit key yields $49.86\%$ ciphertext bit change; flipping 1~bit in the 128-bit session salt yields $49.32\%$; flipping 1~bit in the dynamical state \code{morph\_u} yields $50.03\%$ bit change with $0/1{,}000$ cross-decodes; and two independently handshaken sessions encrypting identical text at $\mathrm{seq} = 0$ diverge by $66/128 = 51.6\%$ Hamming distance.
+  \item \textbf{20,000-Trial Differential Bit-Bias and Linear Parity Scan:} Flipping single input bits across $20{,}000$ random blocks yields a maximum per-bit differential bias of $0.0091$ (and $0.0145$ across the 10,000-trial exhaustive benchmark), with maximum linear parity bias $0.0028$---strictly inside the $3\sigma$ binomial noise floor ($\approx 0.015$).
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig07_crypto_quality.pdf}
+  \caption{Empirical statistical quality extracted directly from frozen \code{amn256\_sdk.hpp}: (a)~byte frequency histogram over $1{,}048{,}576$ encrypted zero bytes ($H = 7.99979/8$, $\chi^2 = 312.3$); (b)~per-bit differential bias across all 128 ciphertext bits strictly inside the $\pm 3\sigma$ binomial noise floor; (c)~strict avalanche Hamming distance distribution centered at $64.0 / 128$ bits ($50.0\%$).}
+  \label{fig:crypto_quality}
+\end{figure}
+
+\subsection{Eleven-Vector Telecom Red-Team Battery}
+
+The permanent Red-Team harness (\code{crypto\_lab/amn256\_telecom\_redteam.cpp}, frozen SHA-256 \code{763a77a843e5...}) combines realistic telecom churn (80/80 bidirectional French + Arabic UTF-8 messages, 2,980/2,980 voice frames surviving two 10-frame handover blackouts and 30\% cross-epoch reordering, and 4/4 transparent CGNAT source-port rebinds) with eleven explicit adversarial batteries totaling over $25{,}000$ active attacks (Table~\ref{tab:redteam_11}).
+
+\begin{table}[htbp]
+\centering
+\caption[11-vector Red-Team security battery]{Complete 11-vector Red-Team security battery (\code{amn256\_telecom\_redteam.cpp}, 17/17 PASS on macOS \& Linux ASan+UBSan).}
+\label{tab:redteam_11}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{0.8cm} p{3.1cm} c c X@{}}
+\toprule
+\textbf{ID} & \textbf{Attack Vector} & \textbf{Trials} & \textbf{Result} & \textbf{Defensive Mechanism Verified} \\
+\midrule
+V1 & 1-bit tamper of seal / sealed header & 2,000 & \textbf{0 acc.} & 128-bit \code{seal128()} covers \code{session\_tag}, \code{regime\_flag}, \code{pkt\_type}, \code{dir}, \code{epoch\_id}, \code{seq\_id}. \\
+V2 & Silent 2-branch (128-bit) MitM & 2,000 & \textbf{2,000 healed} & Constant-time seal oracle skips corrupted branches; exact plaintext recovered ($0$ wrong bytes). \\
+V3 & 3--4 branch (192--256 bit) MitM & 2,000 & \textbf{0 acc.} & Fewer than 2 intact branches cannot satisfy \code{seal128()}; all 6 pairs fail cleanly. \\
+V4 & Random forged framed packets & 10,000 & \textbf{0 acc.} & Valid framing + \code{session\_tag} + \code{dir} fails 128-bit seal; zero state mutation. \\
+V5 & Replays (in-window + aged) & 1,000 & \textbf{0 acc.} & 128-bit sliding bitmap (\code{replay\_lo}/\code{replay\_hi}) blocks duplicates and $d \ge 128$. \\
+V6 & Directional reflection ($A \to B \to A$) & 400 & \textbf{0 acc.} & Opposite \code{dir} bit rejected before any crypto evaluation; domain-separated chain keys. \\
+V7 & Desynchronization DoS (\code{seq+10000}) & 400 & \textbf{0 acc.} & \code{MAX\_FORWARD\_JUMP = 1024} rejects immediately; genuine next packet decodes in sync. \\
+V8 & Wrong key (1 / 128 / 255 bits off) & 3,000 & \textbf{0 acc.} & Same \code{session\_tag} and salt; $\SHA$ epoch-0 derivation diverges completely. \\
+V9 & Cross-session traffic replay & 200 & \textbf{0 acc.} & Fresh 128-bit nonces per 3-way \code{HELLO} rotate $K$, $S$, and \code{session\_tag}. \\
+V10 & Forged / tampered \code{HELLO} & 3,000 & \textbf{0 acc.} & 128-bit $\HMAC$ verification + role check; zero keys installed (\code{ready == false}). \\
+V11 & $+128$ epoch CPU amplification & 50,000 & \textbf{0.003 adv/pkt} & Authenticated-refill \code{spec\_credit} caps pure-flood work ($42{,}600\times$ reduction from $128$). \\
+DL & Live Doubt Loop escalation & +300 rej. & \textbf{32 $\to$ 8} & \code{rx.under\_attack} sets sealed \code{regime\_flag=1}; peer hardens to 8, 400/400 intact (+50 ratchets). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{120-Second Full-Duplex \emph{Warzone} Stress Test}
+
+The flagship systems stress test (\code{crypto\_lab/\allowbreak amn256\_warzone\_duplex.cpp}, frozen SHA-256 \code{52c7a4c501da...}) simulates a continuous 120-second bidirectional voice call ($A \leftrightarrow B$) carrying $6{,}000$ stateless 20~ms IMA-ADPCM frames per direction ($12{,}000$ frames $= 72{,}000$ wire packets $= 5.184\text{ MB}$ on the wire) divided into three 40-second adversarial regimes:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Phase 1 (0--40~s, Normal Regime, Heavy Jitter):} 12-frame ($72$-packet $= 240\text{ ms}$) random reordering window, 50\% branch erasure or silent 1--2 branch MitM corruption on every block, plus asymmetric handover blackouts ($A \to B$: 12 frames; $B \to A$: 8 frames). Delivered: $A \to B$ \textbf{1,988/1,988}, $B \to A$ \textbf{1,992/1,992} (\textbf{0 codec drops}).
+  \item \textbf{Phase 2 (40--80~s, Hardened Regime + Active Attack Flood):} 8-frame ($48$-packet $= 160\text{ ms}$) reordering window while an active attacker injects \textbf{11,550 malicious datagrams} (random forgeries, header flips, 3-branch corruptions, replays, reflections, and $1{,}650$ heavy $+128$ epoch-amplification forgeries). Both directions escalate automatically via the Doubt Loop ($32 \to 8$), delivering $A \to B$ \textbf{1,990/1,990} and $B \to A$ \textbf{1,990/1,990} (\textbf{0 codec drops}, \textbf{0/11,550 attacks accepted}, $0.776$ wasted epoch advances per heavy forgery).
+  \item \textbf{Phase 3 (80--120~s, Clean Recovery):} Attack subsides under 12-frame ($72$-packet) jitter; both peers smoothly relax $8 \to 32$ after $512$ clean packets, delivering $A \to B$ \textbf{1,988/1,988} and $B \to A$ \textbf{1,993/1,993} (\textbf{0 codec drops}).
+\end{itemize}
+
+Table~\ref{tab:warzone_evolution} contrasts pre-fix architectural defects uncovered during Linux testing against the frozen v1.0 behavior, demonstrating quantitatively why every engineering change in v1.0 was empirically necessary.
+
+\begin{table}[htbp]
+\centering
+\caption[Warzone results before and after v1.0 fixes]{Evolution of 120-second Warzone Full-Duplex results before and after the v1.0 fixes (``---'': not measured on the earlier draft).}
+\label{tab:warzone_evolution}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{4.1cm} c c X@{}}
+\toprule
+\textbf{Warzone Metric (72,000 Packets)} & \textbf{Pre-Fix Draft} & \textbf{Frozen v1.0} & \textbf{Root-Cause Fix Locked in \code{42e542c1cf4d...}} \\
+\midrule
+Phase-1 drops (12-frame / 72-pkt jitter) & 1,290 drops & \textbf{0 drops} & Upgraded 2-epoch cache $\to$ 8-epoch ring (\code{EPOCH\_CACHE = 8}) \\
+Phase-2 drops (8-frame / 48-pkt hardened) & 0 drops (4-frame jitter) & \textbf{0 drops (8-frame)} & Theorem~\ref{thm:jitter_bound}: ring covers $\ge 57$ pkts at $E = 8$ \\
+Mixed-traffic heavy-jump amp (1,650 atk) & $17.028$ adv/pkt & \textbf{0.776 adv/pkt} & Refill \code{spec\_credit} strictly on authenticated packets (+1/16) \\
+Pure-flood heavy-jump amp (50k--100k atk) & $1.01$--$128$ adv/pkt & \textbf{0.001--0.003} & Zero credit refill on rejects; \code{SPEC\_RESERVE = 16} floor \\
+Audio SNR ($A \to B$ / $B \to A$) & --- & \textbf{23.21 / 23.14~dB} & Stateless per-frame ADPCM predictor (\code{valprev}, \code{index}) \\
+Forward secrecy (early captures opened) & --- & \textbf{0/20 (wiped=1)} & Strict \code{secure\_wipe()} on every ring-buffer eviction \\
+Linux GCC 12.2 wall time (-O3 / ASan) & --- & \textbf{0.23 s / 0.76 s} & $520\times$ faster than real time (-O3); $158\times$ under ASan+UBSan \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig08_dual_os_bench.pdf}
+  \caption{Dual-OS performance and throughput measurements: (a)~120-second Warzone wall-clock runtime across Linux GCC~12.2 (-O3 and ASan+UBSan) and macOS Apple Clang (-O3 background QoS and strict UBSan); (b)~Linux GCC~12.2 sustained throughput across 1~MB round-trip audit ($7.08\text{ MB/s}$, $2.16\text{ }\mu\text{s/pkt}$) and 744~KB / 5.0~MB loopback UDP tunnels under 50\% branch loss ($4.3\text{ MB/s}$, $312{,}562/312{,}562$ exact packets).}
+  \label{fig:dual_os_bench}
+\end{figure}
+
+\begin{remark}[Platform Timing Notes]
+On bare-metal Linux~6.12 \code{x86\_64} (GCC~12.2.0 \code{-O3}), the 1~MB round-trip audit runs at \textbf{7.08~MB/s} ($2.16\text{ }\mu\text{s/packet}$), both 744~KB and 5.0~MB loopback UDP 50\%-loss tunnels sustain \textbf{4.3~MB/s} ($312{,}562/312{,}562$ packets exact, $9{,}767$ ratchets, $0/1{,}250$ attacks accepted), and the 120-second Warzone completes in \textbf{0.23~s} (\code{-O3}) and \textbf{0.76~s} (\code{ASan+UBSan}). On macOS under interactive performance cores, \code{exhaustive\_bench} measures $4.38\text{ MB/s}$ ($3.48\text{ }\mu\text{s/pkt}$), while background-QoS sandboxed invocations throttle down to $0.98\text{ MB/s}$ ($1.36\text{ s}$ Warzone, $0.11\text{ ms}$ per 20~ms voice frame)---still $>88\times$ faster than real-time voice playout even on throttled efficiency cores.
+\end{remark}
+
+\subsection{Byte-Level Forensic Packet Trace and Real-Time P2P Validation}
+
+Finally, \code{crypto\_lab/amn256\_forensic\_trace.cpp} provides a human-inspectable wire audit on a self-contained synthetic 8~kHz WAV payload ($32{,}044\text{ B}$), verified bit-identically on both operating systems:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Case 1 (50\% Branch Erasure, \code{valid\_mask = 0x0C}):} Plaintext block~0 carries the unmistakable WAV header \code{52 49 46 46 24 7d 00 00} \code{57 41 56 45 66 6d 74 20} (\code{"RIFF\$\}..WAVEfmt "}). Zeroing \code{B0 = B1 = 0} leaves only parity branches \code{B2 = 0x36395d7d\allowbreak fee5b73e} and \code{B3 = 0x2cac91f8\allowbreak a584d91e}; the receiver runs the Theorem~\ref{thm:t17} $\rotl(\cdot, 17)$ solver and recovers all 16 plaintext bytes verbatim.
+  \item \textbf{Case 2 (Silent 1-Bit MitM on \code{B1}, \code{valid\_mask = 0x0F}):} Flipping bit~7 of \code{B1} (\code{0x85a237a795fc7e35} $\to$ \code{0x85a237a795fc7eb5}) without altering \code{valid\_mask} causes pair $(B_0, B_1)$ to fail \code{seal128()}, prompting the seal oracle to switch automatically to intact pair $(B_0, B_2)$ and recover exact plaintext.
+  \item \textbf{Case 3 (Tampered Sealed Header \code{regime\_flag}):} Flipping \code{regime\_flag} causes immediate rejection with \emph{zero state poisoning} (\code{max\_seen\_seq} unchanged); the authentic packet~\#2 arriving immediately afterward decodes cleanly.
+  \item \textbf{Cases 4 \& 5 (Replay \& Wrong Key):} Replaying packet~\#0 is blocked by the 128-bit window (\code{doubt\_blocks} increments); a receiver with a 1-bit-altered key rejects packet~\#0.
+  \item \textbf{Case 6 (Ciphertext Leakage Scan over 2,000 Packets / 32,000~B):} Plaintext-to-ciphertext Hamming distance measures \textbf{50.07\%}, coincidental byte equality is \textbf{0.388\%} (theoretical uniform expectation $1/256 = 0.391\%$), and cleartext signature scans for \code{"RIFF"}, \code{"WAVE"}, and \code{"ID3"} find \textbf{0 leaks}.
+\end{itemize}
+
+Complementary end-to-end tests confirm real-time voice and P2P behavior without external assets: \code{test\_p2p\_2phones\_direct} verifies $3 \times 56$~B UDP loopback handshake, 40/40 UTF-8 chat messages under 50\% branch loss, $0/2{,}000$ forged datagrams accepted (triggering Doubt Loop escalation to \code{doubt\_blocks=2000}), and 366/366 bit-exact delivered voice frames despite 134 whole-frame transit drops; \code{test\_voice\_sdk} sustains 5,215/5,215 continuous 20~ms frames ($104.3\text{ s}$ synthetic speech) under deterministic 50\% branch loss with SNR \textbf{23.22~dB}, 977 epoch ratchets, and \textbf{0.11~ms/frame} total encode+decode latency.

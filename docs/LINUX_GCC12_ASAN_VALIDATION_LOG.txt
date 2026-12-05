@@ -1,0 +1,96 @@
+=== AMN-256 LINUX CROSS-VALIDATION LOG ===
+Date UTC : 2026-12-05T19:19:24Z
+Kernel   : Linux ace 6.12.105+ #1 SMP Sat Sep 19 19:37:41 UTC 2026 x86_64 GNU/Linux
+Compiler : g++ (Debian 12.2.0-14+deb12u1) 12.2.0
+
+=== SHA-256 (AMN-256_Public_Lab) ===
+42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d  app_core_sdk/amn256_sdk.hpp
+e16ef2cb9208a592a8193d9c671db601f5036d0a714d6ec3852e3d627df46375  app_core_sdk/amn256_c_bridge.cpp
+f0f676ce963f4afc20965586f4cfb30b52c17b33a30da61f5a04847380a5870b  app_core_sdk/amn256_selftest.cpp
+52c7a4c501da43404aae7b08289f22e0429d803287ea52a0db5d9e6ed709fb95  crypto_lab/amn256_warzone_duplex.cpp
+763a77a843e5ef3a5a8b6745f9782e77558f882814b56de2c811d6e5915ca8b2  crypto_lab/amn256_telecom_redteam.cpp
+f1da16c5307a6a2c74af7eb75d97b5a41bc77f03a3b37711f152f8e7e31584ee  crypto_lab/amn256_exhaustive_bench.cpp
+c086ee926aa6bb713984aee41a5a6729aa6d0e1c8988c91ff6fca8617752db99  crypto_lab/organs_historical/sample_1kb.txt
+b77d4fe4fc939183f8788d9555aee843e906b155db779dc19fee6331898c1eac  amn_256_beyond_static_cryptography.md
+99f7e77961d4926bf69e338b95bb8c54cae2ec112a640be6bbc9a801e30c6d88  docs/AMN256_LAB_ARCHITECTURE.md
+
+=== WARZONE FULL-DUPLEX (-O3, Linux GCC 12.2) ===
+=== AMN-256 WARZONE FULL-DUPLEX (120 s A <-> B, 72 000 packets, EPOCH_CACHE=8) ===
+sizeof(Codec)=1240 B | sizeof(Session)=2624 B | sizeof(WirePacket)=72 B
+  [PASS] authenticated 3-way handshake
+  [PASS] Phase 1 (jitter 12 frames / 72 pkts, normal): A->B 1988/1988, B->A 1992/1992 (0 drops)
+  [PASS] Phase 2 (jitter 8 frames / 48 pkts, hardened + attack): A->B 1990/1990, B->A 1990/1990 (0 drops)
+  [PASS] Phase 3 (jitter 12 frames / 72 pkts, recovered): A->B 1988/1988, B->A 1993/1993 (0 drops)
+  [PASS] Full-duplex bit-exact ADPCM: A->B 5966/5966 (SNR=23.21 dB), B->A 5975/5975 (SNR=23.14 dB) in 0.23 s
+  [PASS] Bidirectional Doubt Loop 32 -> 8 -> 32 synced both ways (ratchets A:2091/2093 B:2093/2091)
+  [PASS] Active attacks accepted: 0 / 11550
+  [PASS] Anti-amplification budget: 0.776 wasted epoch advances per heavy forgery (1650 amp attacks)
+  [PASS] Forward secrecy: 0/20 early captures re-opened, epoch-0 chain keys wiped=1
+  [PASS] Wire ciphertext entropy (72 000 pkts / 1.15 MB): 7.99984 / 8.00000
+== amn256_warzone_duplex: 10 passed, 0 failed ==
+
+=== TELECOM RED-TEAM (-O3, Linux GCC 12.2) ===
+=== AMN-256 TELECOM SIMULATION + RED TEAM ===
+  [PASS] handshake
+  [PASS] bidirectional conversation: 80/80 messages exact
+  [PASS] voice survives 2 handover blackouts + cross-epoch reordering: 2980/2980 frames (ratchets=565)
+  [PASS] CGNAT port rebinds: codec is address-agnostic (no IP/port in the sealed header); 4/4 rebinds are transparent
+-- red-team battery --
+  [PASS] V1 1-bit tamper of seal/header: accepted 0/2000
+  [PASS] V2 2-branch (128-bit) MitM: healed exact 2000/2000, wrong data accepted 0
+  [PASS] V3 3-4 branch MitM (192-256 bit): accepted 0/2000
+  [PASS] V4 random forged packets: accepted 0/10000
+  [PASS] V5 replays (duplicates + old): accepted 0/1000
+  [PASS] V6 directional reflection: accepted 0/400
+  [PASS] V7 seq+10000 desync: accepted 0/400 and the session stays in sync
+  [PASS] V8 wrong key (1/128/255 bits flipped): accepted 0/3000
+  [PASS] V9 cross-session replay: accepted 0/200
+  [PASS] V10 forged / tampered HELLO from non-holders: accepted 0/3000, no key installed
+  [PASS] V11 epoch amplification: 0.003 advances per forged packet (was 128)
+  [PASS] Doubt Loop: +300 rejected packets -> receiver escalated, sender epoch 8
+  [PASS] traffic under hardened regime intact (400/400, +50 ratchets tx, +50 rx)
+== amn256_telecom_redteam: 17 passed, 0 failed ==
+
+=== EXHAUSTIVE BENCH (-O3, Linux GCC 12.2) ===
+=== AMN-256 EXHAUSTIVE SUITE ===
+sizeof(Codec)=1240 B | sizeof(Session)=2624 B | sizeof(WirePacket)=72 B
+[1] 1 MB all-zero audit : 65536/65536 exact | entropy=7.99979/8 | chi2=312.3 (df=255) | lag-1 autocorr=0.00049 | round-trip 7.08 MB/s (2.16 us/pkt)
+  [PASS] all-zero audit within statistical bounds
+[2] adaptivity           : handshaken sessions, same text, seq=0 -> Hamming 66/128 (51.6%) | 256-bit key avalanche=49.86% | 128-bit salt avalanche=49.32%
+  [PASS] session divergence and avalanche near 50%
+[3] differential (10k)   : max bit bias=0.0145
+  [PASS] differential bias below noise floor
+[4] synthetic WAV 8 kHz ~743 KB (744044 B, UDP): 46503/46503 pkts exact (744044/744044 B) | ratchets=1453 | attacks accepted=0/186 | 4.3 MB/s
+  [PASS] synthetic WAV 8 kHz ~743 KB: every packet exact, no attack accepted
+[4] synthetic WAV 44.1 kHz ~5.0 MB (5000984 B, UDP): 312562/312562 pkts exact (5000984/5000984 B) | ratchets=9767 | attacks accepted=0/1250 | 4.3 MB/s
+  [PASS] synthetic WAV 44.1 kHz ~5.0 MB: every packet exact, no attack accepted
+== amn256_exhaustive_bench: 5 passed, 0 failed ==
+
+=== ASan + UBSan (-fsanitize=address,undefined -fno-sanitize-recover=undefined) ===
+--- selftest_asan (tail) ---
+  [PASS] 185 B message exact with 50% branch loss (12 blocks)
+  [PASS] empty message
+[10] Thread safety (LockedSession)
+  [PASS] 4 concurrent senders produced 10000 unique contiguous seq ids
+  [PASS] all 10000 packets authenticate and decrypt at the peer
+== amn256_selftest: 79 passed, 0 failed ==
+--- redteam_asan (tail) ---
+  [PASS] V9 cross-session replay: accepted 0/200
+  [PASS] V10 forged / tampered HELLO from non-holders: accepted 0/3000, no key installed
+  [PASS] V11 epoch amplification: 0.003 advances per forged packet (was 128)
+  [PASS] Doubt Loop: +300 rejected packets -> receiver escalated, sender epoch 8
+  [PASS] traffic under hardened regime intact (400/400, +50 ratchets tx, +50 rx)
+== amn256_telecom_redteam: 17 passed, 0 failed ==
+--- warzone_asan (tail) ---
+sizeof(Codec)=1240 B | sizeof(Session)=2624 B | sizeof(WirePacket)=72 B
+  [PASS] authenticated 3-way handshake
+  [PASS] Phase 1 (jitter 12 frames / 72 pkts, normal): A->B 1988/1988, B->A 1992/1992 (0 drops)
+  [PASS] Phase 2 (jitter 8 frames / 48 pkts, hardened + attack): A->B 1990/1990, B->A 1990/1990 (0 drops)
+  [PASS] Phase 3 (jitter 12 frames / 72 pkts, recovered): A->B 1988/1988, B->A 1993/1993 (0 drops)
+  [PASS] Full-duplex bit-exact ADPCM: A->B 5966/5966 (SNR=23.21 dB), B->A 5975/5975 (SNR=23.14 dB) in 0.76 s
+  [PASS] Bidirectional Doubt Loop 32 -> 8 -> 32 synced both ways (ratchets A:2091/2093 B:2093/2091)
+  [PASS] Active attacks accepted: 0 / 11550
+  [PASS] Anti-amplification budget: 0.776 wasted epoch advances per heavy forgery (1650 amp attacks)
+  [PASS] Forward secrecy: 0/20 early captures re-opened, epoch-0 chain keys wiped=1
+  [PASS] Wire ciphertext entropy (72 000 pkts / 1.15 MB): 7.99984 / 8.00000
+== amn256_warzone_duplex: 10 passed, 0 failed ==

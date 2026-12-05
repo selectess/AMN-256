@@ -1,0 +1,91 @@
+\newchapter[Handshake, Doubt Loop, and Anti-Amplification]{3-Way Handshake, Wired Doubt Loop, and CPU Anti-Amplification}
+\label{sec:handshake}
+
+\subsection{Embedded Standard Primitives and Official Test Vectors}
+
+To keep \code{amn256\_sdk.hpp} strictly zero-dependency without sacrificing standard key-derivation or handshake authentication quality, AMN-256 embeds clean-room C++17 implementations of FIPS~180-4 $\SHA$~\cite{fips180_4}, RFC~2104 / RFC~4231 $\HMAC$~\cite{rfc4231} (with precomputed \code{ipad}/\code{opad} contexts to accelerate iterative derivation), and RFC~8018 $\PBKDF$~\cite{rfc8018}. Passphrase stretching uses $200{,}000$ iterations (\code{MASTER\_KDF\_ITERATIONS}) with domain salt \code{"AMN256/v2/master"}. Table~\ref{tab:kats} lists the 7 official Known-Answer Tests executed automatically on every run of \code{amn256\_selftest}.
+
+\begin{table}[htbp]
+\centering
+\caption[Official NIST/RFC Known-Answer Tests]{Official NIST/RFC Known-Answer Tests verified at runtime by \code{amn256\_selftest.cpp}.}
+\label{tab:kats}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}p{1.8cm} p{5.4cm} X l@{}}
+\toprule
+\textbf{Standard} & \textbf{Vector} & \textbf{Expected Output (Hex, 256-bit)} & \textbf{Status} \\
+\midrule
+FIPS 180-4 & $\mathrm{SHA\text{-}256}(\text{"abc"})$ & \code{ba7816bf8f01cfea...15ad} & PASS \\
+FIPS 180-4 & $\mathrm{SHA\text{-}256}(\text{""})$ & \code{e3b0c44298fc1c14...b855} & PASS \\
+FIPS 180-4 & $\mathrm{SHA\text{-}256}(\text{56-B 2-block})$ & \code{248d6a61d20638b8...06c1} & PASS \\
+RFC 4231 \#1 & $\mathrm{HMAC}(\code{0x0b}^{20}, \text{"Hi There"})$ & \code{b0344c61d8db3853...cff7} & PASS \\
+RFC 4231 \#6 & $\mathrm{HMAC}(\code{0xaa}^{131}, \text{long key})$ & \code{60e431591ee0b67f...7f54} & PASS \\
+RFC 8018 & $\mathrm{PBKDF2}(\text{"password"}, \text{"salt"}, 1)$ & \code{120fb6cffcf8b32c...e17b} & PASS \\
+RFC 8018 & $\mathrm{PBKDF2}(\text{"password"}, \text{"salt"}, 4096)$ & \code{c5e478d59288c841...134a} & PASS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{3-Way Authenticated \code{HELLO} Handshake and Replay Immunity}
+
+A critical defect in early prototypes was deriving a static session salt directly from the shared passphrase, which caused identical plaintexts at $\mathrm{seq} = 0$ to produce identical ciphertexts across restarts and permitted cross-session replay. AMN-256 v1.0 enforces a mandatory 3-way authenticated nonce exchange (\code{HELLO}, 56~bytes, Figure~\ref{fig:wire_layout}b) before enabling the data plane (\code{Session::ready == true}):
+
+\begin{equation}
+  \mathrm{HELLO}_X = \text{"AMN1"} \;\|\; \mathrm{role}_X \;\|\; 0^3 \;\|\; N_X \;\|\; E_X \;\|\; \HMAC(M,\; \mathrm{HELLO}_X[0..39])[:16],
+\end{equation}
+where $M \in \{0,1\}^{256}$ is the PBKDF2-derived master secret, $\mathrm{role}_X \in \{0, 1\}$, $N_X \in \{0,1\}^{128}$ is a fresh CSPRNG nonce, and $E_X$ echoes the peer's nonce ($0^{16}$ on the initial message). A session is marked \code{established()} \emph{if and only if} both \code{have\_peer} and \code{peer\_echoed\_me} hold ($E_{\mathrm{peer}} = N_{\mathrm{me}}$ verified in constant time via \code{ct\_equal()}). Upon the non-established $\to$ established transition, both peers derive identical fresh session material:
+\begin{align}
+  K &= \HMAC\bigl(M,\; \text{"AMN256/key\textbackslash0"} \;\|\; N_A \;\|\; N_B\bigr) \in \{0,1\}^{256}, \\
+  S &= \HMAC\bigl(M,\; \text{"AMN256/slt\textbackslash0"} \;\|\; N_A \;\|\; N_B\bigr)[:16] \in \{0,1\}^{128}, \\
+  \mathrm{tag} &= \HMAC\bigl(M,\; \text{"AMN256/tag\textbackslash0"} \;\|\; N_A \;\|\; N_B\bigr)[:4] \in \{0,1\}^{32}.
+\end{align}
+
+\begin{proposition}[Handshake Security Properties]
+Under the unforgeability of $\HMAC(M, \cdot)$ with 128-bit truncated tags:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Role Reflection Rejection:} \code{Handshake::verify()} requires $(\mathrm{in}[4] \bmod 2) \neq \mathrm{role}$, blocking reflected \code{HELLO} packets immediately.
+  \item \textbf{Live-Session Non-Reset:} Retransmitting or replaying any \code{HELLO} belonging to the active session never re-invokes \code{install()} because key installation fires strictly on the transition \code{!was\_established} $\land$ \code{h->established()}.
+  \item \textbf{Replay Isolation via Pending Re-Handshake:} If an attacker replays an obsolete \code{HELLO} from a previous session against an active \code{Session}, \code{Session::on\_hello()} stages it in a separate \code{pend} handshake initialized with a brand-new local nonce \code{fresh16}. Because the attacker cannot forge the peer's HMAC echoing \code{fresh16}, \code{pend} never completes and the live session \code{cur} continues uninterrupted. Conversely, if the genuine peer actually restarts, \code{pend} completes cleanly in 1~RTT and installs fresh keys.
+\end{enumerate}
+\end{proposition}
+
+\subsection{Wired \emph{Doubt Loop} and Sealed Peer Regime Synchronization}
+
+The \emph{Doubt Loop} transforms packet-authentication failures from silent drops into a closed-loop reactive defense without ever allowing unauthenticated packets to poison cryptographic state:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Escalation Trigger:} Every call to \code{Codec::decode\_block()} invokes \code{note\_reject()} on failure, incrementing \code{doubt\_blocks} (monotonic metric) and \code{doubt\_score}, resetting \code{calm\_run = 0}, and calling \code{escalate\_if\_needed()}. Once $\code{doubt\_score} \ge 25$, \code{rx.under\_attack} flips to \code{true}.
+  \item \textbf{Bidirectional Sealed Signaling:} Inside \code{Session::sync\_regime()}, \code{tx.advertise\_hardened = rx.under\_attack} embeds the receiver's alarm into byte~7 (\code{regime\_flag}) of outgoing packets---cryptographically authenticated by \code{seal128()}. When the remote peer receives this authenticated flag, its own \code{sync\_regime()} switches \code{tx.set\_hardened(true)}, accelerating epoch rotation $4\times$ ($\code{epoch\_size}: 32 \to 8$).
+  \item \textbf{Freshest-Packet Guard:} Inside \code{note\_accept()}, \code{peer\_regime} is updated \emph{only when} \code{p.seq\_id == max\_seen\_seq}, preventing stale reordered packets from reverting a fresher escalation or relaxation signal.
+  \item \textbf{Automatic De-Escalation:} Each valid packet decrements \code{doubt\_score} (floored at $0$) and increments \code{calm\_run}. Once $\code{calm\_run} \ge 512$ clean packets, \code{rx.under\_attack} clears back to \code{false}, and the peer smoothly relaxes back to $\code{epoch\_size} = 32$.
+\end{itemize}
+
+\subsection{Authenticated-Refill CPU Anti-Amplification (\code{spec\_credit})}
+
+Because a receiver must advance epochs forward to catch up after genuine packet loss or handover blackouts ($\mathrm{jump} = e_{\mathrm{pkt}} - e_{\mathrm{cur}} \le \code{MAX\_EPOCH\_JUMP} = 128$), an unthrottled receiver faces a classic asymmetric DoS: an attacker sends a single 72-byte forged datagram claiming $e = e_{\mathrm{cur}} + 128$, forcing $128$ speculative $\SHA$ ratchets before seal failure.
+
+\subsubsection{Two-Stage Evolution Exposed by Warzone Testing}
+An initial token bucket that refilled \code{spec\_credit += 1} on \emph{every received packet} reduced pure-flood amplification to $1.01\times$, yet our 120-second Warzone Full-Duplex stress test exposed a subtle mixed-traffic leak: during Phase~2, $24{,}000$ legitimate voice packets plus cheap forgeries refilled \code{spec\_credit} continuously, allowing $1{,}650$ heavy $+128$ forgeries to burn \textbf{17.028} wasted epoch advances per heavy forgery!
+
+AMN-256 v1.0 closes this vector cleanly via an \textbf{authenticated-refill, reserve-protected credit controller} with constants $\code{SPEC\_CREDIT\_MAX} = 144$ and $\code{SPEC\_RESERVE} = 16$:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Zero Refill from Unauthenticated Packets:} Rejected packets \emph{never} refill \code{spec\_credit}. Refill occurs strictly inside \code{note\_accept()} at rate $+1$ credit per $16$ authenticated packets (when \code{++auth\_credit\_tick} is a multiple of $16$).
+  \item \textbf{Full Refund on Authenticated Catch-Up:} If a speculative jump $\mathrm{jump} \ge 2$ passes the 128-bit seal, its spent cost $\mathrm{cost} = \mathrm{jump} - 1$ is immediately refunded to \code{spec\_credit}, ensuring genuine blackouts never deplete the budget.
+  \item \textbf{Protected 16-Credit Blackout Reserve:} Normal next-epoch transitions ($\mathrm{jump} = 1$) cost $0$. Small/medium blackout jumps ($2 \le \mathrm{jump} \le 16$) require $\code{spec\_credit} \ge \mathrm{cost}$. Large jumps ($\mathrm{jump} > 16$) require $\code{spec\_credit} \ge 16 + \mathrm{cost}$, guaranteeing that a flood of $+128$ forgeries can \emph{never} drain the 16-credit floor needed for legitimate blackout recovery!
+\end{enumerate}
+
+\begin{theorem}[Amortized Anti-Amplification Bounds]
+\label{thm:amp}
+Let $N_{\mathrm{auth}}$ be the number of genuine authenticated packets received and $N_{\mathrm{amp}}$ the number of forged heavy epoch-jump packets ($\mathrm{jump} > 16$) injected by an adversary. Then the total number of wasted speculative epoch advances $W_{\mathrm{adv}}$ executed on unauthenticated heavy forgeries satisfies:
+\begin{equation}
+  W_{\mathrm{adv}} \;\le\; (\code{SPEC\_CREDIT\_MAX} - \code{SPEC\_RESERVE}) + \left\lfloor \frac{N_{\mathrm{auth}}}{16} \right\rfloor \;=\; 128 + \left\lfloor \frac{N_{\mathrm{auth}}}{16} \right\rfloor.
+  \label{eq:amp_bound}
+\end{equation}
+In particular, under a pure flood ($N_{\mathrm{auth}} = 0$, $N_{\mathrm{amp}} = 100{,}000$), $W_{\mathrm{adv}} / N_{\mathrm{amp}} \le 128 / 100{,}000 = \mathbf{0.00128}$ advances per forged packet. Under mixed live Warzone traffic ($N_{\mathrm{auth}} \approx 24{,}000$ in Phase~2, $N_{\mathrm{amp}} = 1{,}650$), $W_{\mathrm{adv}} / N_{\mathrm{amp}} \le (128 + 1{,}500) / 1{,}650 = \mathbf{0.987}$ (empirically measured: \textbf{0.776} advances per heavy forgery).
+\end{theorem}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig06_warzone_timeline.pdf}
+  \caption{Measured 120-second full-duplex Warzone telemetry logged directly from \code{amn256\_sdk.hpp}: (top)~receiver \code{doubt\_score} oscillating above threshold~25 during the Phase-2 attack flood; (middle)~peer sender \code{epoch\_size} snapping $32 \to 8 \to 32$ with $4\times$ steeper cumulative ratchet slope; (bottom)~\code{spec\_credit} sawtooth refilling solely from authenticated voice packets while strictly respecting the amber \code{SPEC\_RESERVE = 16} blackout floor.}
+  \label{fig:warzone_timeline}
+\end{figure}

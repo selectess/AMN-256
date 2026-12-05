@@ -1,0 +1,29 @@
+{
+  "title": "AMN-256: Beyond Static Cryptography — Self-Healing, Attack-Hardening Wire Codec (v1.0)",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "publication_date": "2026-12-05",
+  "description": "AMN-256 (Adaptive Morphic Nucleus) is an experimental, zero-dependency C++17 resilient wire codec and technical monograph unifying 12-round Feistel encryption, 4-branch GF(2) erasure projection (gcd(17,64)=1), constant-time 128-bit seal-guided self-healing, SHA-256 epoch-granularity forward secrecy with an 8-epoch receiver ring buffer, 3-way authenticated handshake, authenticated-refill CPU anti-amplification, and reactive Doubt-Loop epoch hardening (32 -> 8 -> 32). Dual-OS verified on macOS Clang (UBSan) and Linux GCC 12.2 (ASan + UBSan) with frozen core SHA-256 42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d. Research prototype: not externally audited for production use. Code: Apache-2.0; Monograph: CC-BY-4.0.",
+  "creators": [
+    {
+      "name": "Wahbi, Mehdi",
+      "affiliation": "Independent Researcher, Casablanca, Morocco",
+      "orcid": "0009-0007-0110-9437"
+    }
+  ],
+  "keywords": [
+    "AMN-256",
+    "resilient wire codec",
+    "self-healing cryptography",
+    "GF(2) erasure coding",
+    "authenticated sealing",
+    "forward secrecy",
+    "adaptive rekeying",
+    "Doubt Loop",
+    "C++17"
+  ],
+  "license": "Apache-2.0",
+  "access_right": "open",
+  "language": "eng",
+  "notes": "Code is licensed under Apache-2.0; the technical monograph (paper/AMN-256_Beyond_Static_Cryptography_v1.0.pdf) and documentation are licensed under CC-BY-4.0."
+}

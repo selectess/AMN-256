@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+title: "AMN-256: Beyond Static Cryptography — Self-Healing, Attack-Hardening Wire Codec"
+message: "If you use or analyze AMN-256 or its technical monograph in your research, please cite this work as below."
+type: software
+version: "1.0.0"
+date-released: "2026-12-05"
+authors:
+  - family-names: "Wahbi"
+    given-names: "Mehdi"
+    orcid: "https://orcid.org/0009-0007-0110-9437"
+    affiliation: "Independent Researcher, Casablanca, Morocco"
+license: Apache-2.0
+keywords:
+  - cryptography
+  - resilient transport
+  - erasure coding
+  - GF(2) algebraic recovery
+  - authenticated sealing
+  - forward secrecy
+  - adaptive rekeying
+  - C++17
+  - zero-dependency codec
+abstract: >-
+  AMN-256 (Adaptive Morphic Nucleus) is an experimental, zero-dependency C++17
+  resilient wire codec and session protocol that unifies 12-round Feistel
+  encryption, 4-branch GF(2) erasure projection (rotl64 by 17), constant-time
+  128-bit seal-guided self-healing, epoch-granularity SHA-256 forward secrecy
+  with an 8-epoch receiver ring buffer, 3-way authenticated handshake,
+  authenticated-refill CPU anti-amplification, and reactive Doubt-Loop cadence
+  hardening (32 to 8 packets/epoch) inside a naturally 8-byte-aligned 72-byte
+  wire packet. Dual-OS verified on macOS Clang (UBSan) and Linux GCC 12.2
+  (ASan + UBSan).
+preferred-citation:
+  type: report
+  title: "AMN-256: Beyond Static Cryptography — Self-Healing, Attack-Hardening Wire Codec (v1.0)"
+  authors:
+    - family-names: "Wahbi"
+      given-names: "Mehdi"
+      orcid: "https://orcid.org/0009-0007-0110-9437"
+  year: 2026
+  month: 12
+  version: "1.0.0"
+  notes: "Code licensed under Apache-2.0; monograph licensed under CC-BY-4.0. Frozen core SHA-256: 42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d."

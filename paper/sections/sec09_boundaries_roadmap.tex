@@ -1,0 +1,150 @@
+\newchapter[Security Boundaries and Roadmap]{Honest Security Boundaries, Attack Surface, and Engineering Roadmap}
+\label{sec:boundaries}
+
+Engineering credibility in cryptography depends less on listing what a prototype passes than on stating---with surgical precision---where its guarantees end. This section formalizes AMN-256 v1.0's threat model, publishes an explicit cryptanalytic attack-surface checklist for independent reviewers, quantifies wire-overhead and voice-bitrate constraints, and defines concrete architectural levers for v1.1 and v2.0.
+
+\subsection{Formal Threat Model Matrix}
+
+Table~\ref{tab:threat_model} classifies seven adversarial models against the frozen v1.0 core (\code{amn256\_sdk.hpp}, SHA-256 \code{42e542c1cf4d...}).
+
+\begin{table}[htbp]
+\centering
+\caption{Threat model coverage matrix for AMN-256 v1.0.}
+\label{tab:threat_model}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{3.1cm} p{2.1cm} X@{}}
+\toprule
+\textbf{Adversary Class} & \textbf{v1.0 Status} & \textbf{Exact Mechanism, Evidence, or Boundary} \\
+\midrule
+Passive wire eavesdropper (ciphertext-only) &
+\textbf{Empirical pass} \emph{(unproven)} &
+12-round Feistel + fresh per-session 128-bit salt + $\SHA$ epoch ratchet. Empirical $H = 7.99984/8$, $50.03\%$ avalanche, $0$ cleartext leaks. \emph{Needs formal third-party cryptanalysis.} \\[3pt]
+
+Active on-path erasure / 1--2 branch MitM &
+\textbf{Covered} &
+Exact $\F_2^{64}$ 2-of-4 reconstruction gated by constant-time 128-bit \code{seal128()}. $2{,}000/2{,}000$ 128-bit corruptions healed bit-exact; $0/2{,}000$ 3--4 branch corruptions accepted. \\[3pt]
+
+Active packet forgery, replay, reflection, desync &
+\textbf{Covered} &
+128-bit seal over header + ciphertext, 128-bit sliding replay bitmap, role-separated direction bit, \code{MAX\_FORWARD\_JUMP = 1024}, non-resetting 3-way \code{HELLO}. $0/25{,}000+$ attacks accepted. \\[3pt]
+
+CPU amplification flooder ($+128$ epoch jumps) &
+\textbf{Covered} &
+Authenticated-refill \code{spec\_credit} + \code{SPEC\_RESERVE = 16}. Bounded by Theorem~\ref{thm:amp}: $0.001$--$0.003$ adv/forged pkt under flood; $0.776$ in mixed live Warzone traffic. \\[3pt]
+
+Endpoint memory capture (Forward Secrecy) &
+\textbf{Epoch-granular} &
+\code{tx} overwrites $\mathbf{ck}$ in-place every 32 (or 8) packets. \code{rx} wipes evicted slots via \code{secure\_wipe()}, retaining at most \code{EPOCH\_CACHE = 8} recent epochs in RAM to survive UDP jitter. \\[3pt]
+
+Offline passphrase dictionary cracker &
+\textbf{Partial / Weak} &
+Capturing a single 56-byte \code{HELLO} enables offline $\PBKDF$ guessing ($200{,}000$ iterations). Protects high-entropy passphrases only; vulnerable to weak user passwords. \\[3pt]
+
+Local timing / cache / power side-channel attacker &
+\textbf{Out of scope (v1.0)} &
+Seal comparison and \code{ct\_equal()} avoid short-circuit leaks, but 6-pair recovery exits on first valid pair and \code{field\_with\_epoch()} uses data-dependent clamps/branches. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Open Cryptanalytic Attack-Surface Checklist (Call for Independent Audit)}
+
+Because \code{field\_with\_epoch()} and \code{seal128()} are original constructions rather than standardized NIST/IETF primitives, AMN-256 v1.0 \textbf{must not be used in production} until independent cryptanalysts evaluate the following five concrete targets:
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Differential, Linear, and Integral Distinguishers on 12-Round \code{enc128()}:} While empirical 20,000-trial differential bias ($0.0091$) and linear parity bias ($0.0028$) sit strictly beneath their binomial noise floors, automated SAT/SMT/MILP trail searches over reduced-round variants (2--6 rounds) of \code{field\_with\_epoch()} have not yet been executed. Of particular interest is whether the 16-bit lane masking (\code{lane = (acc >> (m*16)) \& 0xFFFF}) and 24-bit Q24 truncation introduce low-weight differential characteristics that survive two sweeps.
+  \item \textbf{Multi-Target Forgery Analysis of \code{seal128()}:} \code{seal128()} computes $(h_0, h_1)$ using four domain-separated calls (\code{domain\_r} $\in \{200..203\}$) to \code{field\_with\_epoch()} chained via $h_0$ feeding $(202, 203)$. A formal PRF-to-MAC reduction or collision search should compare this construction against an explicit keyed $\HMAC$ or Ascon-MAC~\cite{nist_ascon_2025} drop-in.
+  \item \textbf{Standard-Primitive Decoupling Profile (\code{AMN-256-Std}):} Crucially, AMN-256's four headline architectural innovations---(i)~the 72-byte $\F_2^{64}$ 2-of-4 erasure frame with $\rotl(\cdot, 17)$, (ii)~the 8-epoch forward-secret ring buffer, (iii)~the wired Doubt Loop with sealed \code{regime\_flag}, and (iv)~authenticated-refill \code{spec\_credit} anti-amplification---are \emph{completely orthogonal} to the internal symmetric block cipher. A dual-profile design that instantiates \code{enc128/seal128} with NIST SP~800-232 Ascon-128a~\cite{nist_ascon_2025} or ChaCha20 + Poly1305/BLAKE3-MAC immediately inherits provable symmetric security while preserving 100\% of AMN-256's transport resilience.
+  \item \textbf{Constant-Time Hardening of \code{field\_with\_epoch()} and Solver Loop:} Eliminating \code{std::llabs}, \code{std::clamp}, and ternary conditional branches in favor of branchless bitwise masks removes local microarchitectural timing leakage inside the round function. Note that the 6-pair erasure solver early-exit leaks only which branches arrived intact---information already directly observable on the network---yet evaluating all candidate masks uniformly is straightforward when hardware constant-time execution is desired.
+  \item \textbf{Q24 Dynamical Rebalancing:} As shown empirically in Figure~\ref{fig:organs}(a), the v1.0 spiking threshold $V_m \ge Q$ biases $g[m]$ toward $-Q$ after $\sim 40$ epochs. Adjusting the threshold to $V_m \ge \frac{5}{8}Q$ (or normalizing the leaky accumulator increment by its mean $Q/4$) restores sustained bistable switching across arbitrarily long sessions.
+\end{enumerate}
+
+\subsection{Replacing Pre-Shared Passphrase Bootstrap with Hybrid Post-Quantum Key Exchange}
+
+In v1.0, both endpoints share a passphrase stretched via $\PBKDF$ ($200{,}000$ iterations) into the 32-byte \code{master} secret used to authenticate the 56-byte \code{HELLO} handshake. This choice achieves zero external dependencies and deterministic reproducibility, but carries two fundamental cryptographic limitations:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Offline Dictionary Exposure:} Any passive observer recording a single \code{HELLO} frame can test candidate passphrases offline against the 128-bit $\HMAC$ tag without interacting with either peer.
+  \item \textbf{No Post-Compromise Security (PCS) Without Re-Handshake:} While epoch ratcheting provides forward secrecy against past traffic, an adversary who captures live RAM state (\code{cur.ck}) can passively follow future epochs deterministically until the endpoints inject fresh entropy.
+\end{itemize}
+
+The v2.0 handshake roadmap addresses both issues without modifying the 72-byte data-plane ABI:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Hybrid Ephemeral Handshake (\code{X25519 + ML-KEM-768}):} Analogous to the WireGuard PQC draft~\cite{ietf_wg_pqc_2026}, which derives a 32-octet key from an ML-KEM-768 exchange and feeds it into WireGuard's pre-shared-key slot, replace static passphrase keying with an authenticated hybrid ephemeral exchange deriving the 32-byte \code{master} fed directly into \code{Session::begin()}. Where human passphrases remain desired (e.g., peer-to-peer pairing without PKI), wrap the passphrase inside an augmented PAKE (SPAKE2+ or OPAQUE) so captured handshake transcripts leak zero offline-testable password predicates.
+  \item \textbf{Asymmetric Epoch Re-Seeding (PCS):} Inspired by Signal's SPQR~\cite{signal_spqr_2025}, piggyback fragmented ML-KEM-768 ratchet shares inside occasional control-type (\code{pkt\_type = 3}) AMN-256 frames---exploiting AMN-256's native 50\% erasure healing so post-quantum re-seeding completes cleanly over lossy wireless links without head-of-line stalling.
+\end{enumerate}
+
+\subsection{Wire Overhead (4.5$\times$), Voice Bitrate Envelope, and Native Elasticity Levers}
+
+Honest bandwidth accounting is essential before deploying any FEC-integrated wire codec. Each v1.0 \code{WirePacket} transports 16~bytes of plaintext inside a 72-byte wire frame:
+\begin{equation}
+  \text{Expansion Factor}_{\text{v1.0}} \;=\; \frac{24\text{ B header} + 32\text{ B (4 branches)} + 16\text{ B seal}}{16\text{ B plaintext}} \;=\; \frac{72}{16} \;=\; \mathbf{4.50\times}.
+  \label{eq:expansion}
+\end{equation}
+For the built-in stateless 8~kHz IMA-ADPCM voice framing ($6 \times 72 = 432\text{ B}$ every $20\text{ ms}$, carrying 80~B ADPCM + 3~B predictor state + 2~B counter + 11~B zero padding), the gross wire bitrate is:
+\begin{equation}
+  R_{\text{voice, v1.0}} \;=\; 432\text{ B} \times 8\text{ bit/B} \times 50\text{ frames/s} \;=\; \mathbf{172.8\text{ kbit/s}}.
+\end{equation}
+While $172.8\text{ kbit/s}$ sits comfortably inside modern 4G/LTE, 5G, and Wi-Fi links (and requires zero RTT retransmission overhead under 50\% branch loss), it is excessive for narrowband tactical radio (LoRa, HF, 2G GPRS) and exceeds single-datagram 255-byte discovery MTUs (such as Wi-Fi Aware service-info frames or BLE advertisements).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig10_bandwidth_elasticity.pdf}
+  \caption{Quantitative bandwidth and elasticity trade-offs: (a)~wire expansion factor across payload block sizes ($16$--$128\text{ B}$) and Doubt-Loop-driven branch elasticity ($2 \to 3 \to 4$ branches); (b)~real-time 20~ms voice gross wire rates for the built-in v1.0 IMA-ADPCM ($172.8\text{ kbit/s}$) against roadmap Opus ($6$--$12\text{ kbit/s}$) and Codec2 ($3.2\text{ kbit/s}$) payloads at one 72-byte block per 16~B of codec output.}
+  \label{fig:bandwidth_elasticity}
+\end{figure}
+
+Figure~\ref{fig:bandwidth_elasticity} and Table~\ref{tab:bandwidth_levers} quantify three native architectural levers that reduce overhead dramatically without abandoning AMN-256's unified model:
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative impact of native bandwidth-elasticity and voice-codec levers.}
+\label{tab:bandwidth_levers}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}lcccX@{}}
+\toprule
+\textbf{Configuration / Lever} & \textbf{Wire / Block} & \textbf{Expansion} & \textbf{Max Erasure Heal} & \textbf{Target Link Envelope} \\
+\midrule
+v1.0 Frozen (16~B, 4 branches) & 72~B & $4.50\times$ & 50\% (2/4 branches) & High-loss LTE/5G/Wi-Fi, extreme jamming \\
+v1.1 Elastic Calm (16~B, 2 branches) & 56~B & $3.50\times$ & 0\% (auth only) & Clean channel; instant Doubt-Loop step-up \\
+v1.1 Elastic Mid (16~B, 3 branches) & 64~B & $4.00\times$ & 33\% (1/3 branches) & Moderate wireless fading \\
+v2.0 64~B Block, Elastic 2$\to$4 br. & 104--168~B & $1.63\times$--$2.63\times$ & 0\% $\to$ 50\% & General UDP / QUIC-class bulk + voice \\
+v2.0 128~B Block, Elastic 2$\to$4 br. & 168--296~B & $1.31\times$--$2.31\times$ & 0\% $\to$ 50\% & High-throughput resilient tunnels \\
+\midrule
+v1.0 Voice (IMA-ADPCM, 8~kHz) & 432~B / 20~ms & $172.8\text{ kbit/s}$ & 50\% branch loss & Zero-dependency embedded voice benchmark \\
+v1.1 Voice + Opus (12~kbit/s, 30~B) & 144~B / 20~ms & $57.6\text{ kbit/s}$ & 50\% branch loss & Mobile VoIP over degraded cellular \\
+v1.1 Voice + Codec2 (2.4~kbit/s, 6~B) & 72~B / 20~ms & $28.8\text{ kbit/s}$ & 50\% branch loss & Satellite, tactical mesh, narrowband RF \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Doubt-Loop-Driven Adaptive Branch Elasticity ($2 \to 3 \to 4$ Branches):} Because the 24-byte header already carries \code{valid\_mask} and \code{regime\_flag}, a 2-bit branch-count mode allows clean channels (\code{doubt\_score == 0} and zero erasure feedback) to emit only the two systematic branches $(B_0, B_1)$, escalating seamlessly to 3 branches ($+B_2$, single-branch healing) under mild fading and all 4 branches ($+B_3$, full 50\% healing and silent 2-branch MitM survival) when the Doubt Loop triggers.
+  \item \textbf{Synchronized Residual Coding \& Larger Block Profiles:} Increasing payload granularity from 16~B to 64~B or 128~B amortizes the fixed 40~B (header + seal) framing from $2.50\times$ down to $0.31\times$, bringing calm-channel expansion to $1.31\times$ and full 50\%-healing expansion to $2.31\times$ while preserving exact $\F_2$ parity algebra over wider 256/512-bit lanes. Furthermore, for correlated telemetry or audio streams, synchronized differential residual coding prior to encryption shrinks plaintext volume before branch projection.
+  \item \textbf{Low-Bitrate Speech Codecs \& Stateless UDP Relaying:} Pairing AMN-256's address-agnostic header (validated across 4/4 CGNAT rebinds in Section~\ref{sec:verification}) with stateless Opus ($6$--$16\text{ kbit/s}$, 1--2 AMN blocks/frame) or Codec2 ($1.2$--$3.2\text{ kbit/s}$, 1 block/frame) slashes voice wire rate by $3\times$--$6\times$ ($57.6$ or $28.8\text{ kbit/s}$) while keeping full 50\% per-packet self-healing intact.
+\end{enumerate}
+
+\subsection{Versioned Engineering Roadmap (v1.0 $\to$ v1.1 $\to$ v2.0)}
+
+\begin{table}[htbp]
+\centering
+\caption{Staged roadmap from the frozen v1.0 research lab toward an audited resilient transport protocol.}
+\label{tab:roadmap}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{1.6cm} p{3.6cm} X@{}}
+\toprule
+\textbf{Release} & \textbf{Primary Milestone} & \textbf{Concrete Deliverables \& Verification Gate} \\
+\midrule
+\textbf{v1.0} \emph{(Frozen)} &
+Dual-OS Verified Research Lab &
+Pure C++17 \code{amn256\_sdk.hpp} (SHA-256 \code{42e542c1cf4d...}), 8-epoch ring, authenticated-refill \code{spec\_credit}, wired Doubt Loop, macOS Clang + Linux GCC~12.2 ASan/UBSan 100\% PASS, technical monograph. \\[4pt]
+
+\textbf{v1.1} &
+Hardening, Elasticity \& Standard Profile &
+(1)~Branchless constant-time \code{field\_with\_epoch()}; (2)~Q24 spike threshold rebalancing; (3)~Doubt-Loop $2 \to 3 \to 4$ branch elasticity; (4)~optional \code{AMN-256-Std} pluggable Ascon-128a / ChaCha20-Poly1305 profile; (5)~Opus/Codec2 framing helper. \\[4pt]
+
+\textbf{v2.0} &
+Audited Post-Quantum Protocol &
+(1)~Independent third-party cryptanalysis report; (2)~\code{X25519 + ML-KEM-768} hybrid handshake + SPAKE2+ passphrase option; (3)~periodic SPQR-style ML-KEM post-compromise ratchet; (4)~64~B / 128~B high-efficiency block profiles. \\
+\bottomrule
+\end{tabularx}
+\end{table}

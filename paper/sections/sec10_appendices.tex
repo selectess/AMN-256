@@ -1,0 +1,373 @@
+\appendix
+\newchapter[Reproducibility Guide and Linux Log]{Reproducibility Guide and Linux Cross-Validation Artifacts}
+\label{app:repro}
+
+\subsection{One-Command Verification Workflow}
+
+The entire AMN-256 research laboratory builds and runs from scratch using only a standard C++17 compiler (\code{g++} or \code{clang++}), \code{make}, and POSIX \code{bash}---with zero third-party packages, zero network access, and zero external audio files.
+
+\begin{lstlisting}[language=bash,caption={One-command verification targets inside \code{AMN-256\_Public\_Lab/}.}]
+# Default verification: frozen SHA-256 check, lexical/isolation audit,
+# 7 C++17 suites (-O3 -Werror), 6 historical organs, and strict UBSan
+./verify.sh
+
+# Include exhaustive statistical + 5.0 MB UDP 50%-loss benchmark
+./verify.sh --bench
+
+# Full Linux sanitizer verification (ASan + UBSan + exhaustive benchmark)
+./verify.sh --full
+
+# Individual Makefile targets
+make test         # selftest + morphism + p2p + voice + redteam + forensic + warzone
+make organs       # 6 isolated historical organs on sample_1kb.txt
+make bench        # 1 MB zero audit, avalanche, differential, 744 KB & 5 MB UDP tunnels
+make ubsan        # strict UBSan (-fsanitize=undefined -fno-sanitize-recover=undefined)
+make sanitizers   # combined ASan + UBSan (verified on Linux GCC 12.2 x86_64)
+make c-bridge     # compile pure C ABI bridge object (app_core_sdk/amn256_c_bridge.cpp)
+\end{lstlisting}
+
+\subsection{Verbatim Linux GCC 12.2 + ASan/UBSan Validation Summary}
+
+The following verbatim excerpt from \code{docs/\allowbreak LINUX\_GCC12\_ASAN\_VALIDATION\_LOG.txt} documents the independent Linux~6.12 \code{x86\_64} cross-validation pass performed on the frozen core (\code{42e542c1cf4d...}):
+
+\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize,numbers=none,caption={Verbatim excerpt from \code{docs/LINUX\_GCC12\_ASAN\_VALIDATION\_LOG.txt} (2026-12-05 UTC).}]
+=== AMN-256 LINUX CROSS-VALIDATION LOG ===
+Date UTC : 2026-12-05T19:19:24Z
+Kernel   : Linux ace 6.12.105+ #1 SMP Sat Sep 19 19:37:41 UTC 2026 x86_64 GNU/Linux
+Compiler : g++ (Debian 12.2.0-14+deb12u1) 12.2.0
+
+=== WARZONE FULL-DUPLEX (-O3, Linux GCC 12.2) ===
+sizeof(Codec)=1240 B | sizeof(Session)=2624 B | sizeof(WirePacket)=72 B
+  [PASS] authenticated 3-way handshake
+  [PASS] Phase 1 (jitter 12 frames / 72 pkts, normal): A->B 1988/1988, B->A 1992/1992 (0 drops)
+  [PASS] Phase 2 (jitter 8 frames / 48 pkts, hardened + attack): A->B 1990/1990, B->A 1990/1990 (0 drops)
+  [PASS] Phase 3 (jitter 12 frames / 72 pkts, recovered): A->B 1988/1988, B->A 1993/1993 (0 drops)
+  [PASS] Full-duplex bit-exact ADPCM: A->B 5966/5966 (SNR=23.21 dB), B->A 5975/5975 (SNR=23.14 dB) in 0.23 s
+  [PASS] Bidirectional Doubt Loop 32 -> 8 -> 32 synced both ways (ratchets A:2091/2093 B:2093/2091)
+  [PASS] Active attacks accepted: 0 / 11550
+  [PASS] Anti-amplification budget: 0.776 wasted epoch advances per heavy forgery (1650 amp attacks)
+  [PASS] Forward secrecy: 0/20 early captures re-opened, epoch-0 chain keys wiped=1
+  [PASS] Wire ciphertext entropy (72 000 pkts / 1.15 MB): 7.99984 / 8.00000
+== amn256_warzone_duplex: 10 passed, 0 failed ==
+
+=== EXHAUSTIVE BENCH (-O3, Linux GCC 12.2) ===
+[1] 1 MB all-zero audit : 65536/65536 exact | entropy=7.99979/8 | chi2=312.3 (df=255) | lag-1 autocorr=0.00049 | round-trip 7.08 MB/s (2.16 us/pkt)
+[2] adaptivity          : handshaken sessions, same text, seq=0 -> Hamming 66/128 (51.6%) | 256-bit key avalanche=49.86% | 128-bit salt avalanche=49.32%
+[3] differential (10k)  : max bit bias=0.0145
+[4] synthetic WAV 8 kHz ~743 KB (744044 B, UDP): 46503/46503 pkts exact | ratchets=1453 | attacks accepted=0/186 | 4.3 MB/s
+[4] synthetic WAV 44.1 kHz ~5.0 MB (5000984 B, UDP): 312562/312562 pkts exact | ratchets=9767 | attacks accepted=0/1250 | 4.3 MB/s
+== amn256_exhaustive_bench: 5 passed, 0 failed ==
+
+=== ASan + UBSan (-fsanitize=address,undefined -fno-sanitize-recover=undefined) ===
+== amn256_selftest: 79 passed, 0 failed ==
+== amn256_telecom_redteam: 17 passed, 0 failed ==
+== amn256_warzone_duplex: 10 passed, 0 failed == (Full-duplex ADPCM in 0.76 s, 0 leaks, 0 UB)
+\end{lstlisting}
+
+\newchapter{Frozen SHA-256 Checksum Registry}
+\label{app:sha256}
+
+Table~\ref{tab:sha256_registry} records the exact SHA-256 digests of the seven frozen core, bridge, benchmark, and corpus files verified byte-identical between macOS Clang and Linux GCC~12.2. Running \code{./verify.sh} enforces the frozen core digest automatically before executing any test binary.
+
+\begin{table}[htbp]
+\centering
+\caption[Frozen v1.0 SHA-256 registry]{Frozen v1.0 SHA-256 registry verified identically on macOS and Linux (\code{AMN-256\_Public\_Lab/}).}
+\label{tab:sha256_registry}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{6.5cm} X@{}}
+\toprule
+\textbf{Repository Path} & \textbf{SHA-256 Digest (64 Hex Characters)} \\
+\midrule
+\code{app\_core\_sdk/amn256\_sdk.hpp} & {\tiny\code{42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d}} \\
+\code{app\_core\_sdk/amn256\_c\_bridge.cpp} & {\tiny\code{e16ef2cb9208a592a8193d9c671db601f5036d0a714d6ec3852e3d627df46375}} \\
+\code{app\_core\_sdk/amn256\_selftest.cpp} & {\tiny\code{f0f676ce963f4afc20965586f4cfb30b52c17b33a30da61f5a04847380a5870b}} \\
+\code{crypto\_lab/amn256\_warzone\_duplex.cpp} & {\tiny\code{52c7a4c501da43404aae7b08289f22e0429d803287ea52a0db5d9e6ed709fb95}} \\
+\code{crypto\_lab/amn256\_telecom\_redteam.cpp} & {\tiny\code{763a77a843e5ef3a5a8b6745f9782e77558f882814b56de2c811d6e5915ca8b2}} \\
+\code{crypto\_lab/amn256\_exhaustive\_bench.cpp} & {\tiny\code{f1da16c5307a6a2c74af7eb75d97b5a41bc77f03a3b37711f152f8e7e31584ee}} \\
+\code{crypto\_lab/organs\_historical/sample\_1kb.txt} & {\tiny\code{c086ee926aa6bb713984aee41a5a6729aa6d0e1c8988c91ff6fca8617752db99}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newchapter[Core C++17 Listings and C ABI]{Core C++17 Reference Listings and C ABI Specification}
+\label{app:listings}
+
+For auditability without cross-referencing external files, Listings~\ref{lst:ratchet}--\ref{lst:session} reproduce the exact security-critical routines from frozen \code{app\_core\_sdk/amn256\_sdk.hpp}, and Table~\ref{tab:c_abi} summarizes the thread-safe \code{extern "C"} bridge in \code{app\_core\_sdk/amn256\_c\_bridge.cpp}.
+
+\begin{lstlisting}[label={lst:ratchet},caption={One-way $\SHA$ chain-key ratchet and Q24 epoch evolution (\code{amn256\_sdk.hpp}, lines~372--397).}]
+static void advance_epoch(EpochState& st, uint8_t d) {
+    uint64_t next_ep = st.epoch_id + 1;
+    uint8_t in[8 + 32 + 8 + 1];
+    std::memcpy(in, "AMNrchv1", 8);
+    std::memcpy(in + 8, st.ck, 32);
+    std::memcpy(in + 40, &next_ep, 8);
+    in[48] = d;
+    uint8_t out[32];
+    sha256(in, sizeof(in), out);
+    std::memcpy(st.ck, out, 32);
+    secure_wipe(in, sizeof(in)); secure_wipe(out, sizeof(out));
+
+    for (int m = 0; m < 4; ++m) {
+        uint64_t drive = rotl64(st.ck[m] ^ (next_ep * 0x9e3779b97f4a7c15ULL), 11 * (m + 1))
+                       ^ st.morph_u[(m + 1) & 3] ^ (static_cast<uint64_t>(d) << 56);
+        int64_t z_q = static_cast<int64_t>(drive & 0xFFFFFFULL) - (ONE / 2);
+        st.V[m] = (st.V[m] * 7) / 8 + std::llabs(z_q);
+        int sp = (st.V[m] >= ONE) ? (st.V[m] -= ONE, +1) : -1;
+        int64_t g2 = (st.g[m] * st.g[m]) >> 24;
+        int64_t dg = (((st.g[m] * (ONE - g2)) >> 24) >> 3)
+                   + ((((sp > 0) ? ONE : -ONE) - st.g[m]) >> 4);
+        st.g[m] = std::clamp(st.g[m] + dg, -ONE, ONE);
+        uint64_t mix = (drive ^ static_cast<uint64_t>(st.g[m] + ONE)) * 0x94d049bb133111ebULL;
+        st.morph_u[m] = rotl64(st.morph_u[m] ^ mix, 19 + 3 * m) ^ (mix >> 29);
+    }
+    st.epoch_id = next_ep;
+}
+\end{lstlisting}
+
+\begin{lstlisting}[label={lst:decode},caption={Receiver anti-amplification guard, 6-pair $\F_2^{64}$ seal-guided solver, and ring-buffer commit (\code{amn256\_sdk.hpp}, lines~621--699).}]
+bool decode_impl(const WirePacket& p, uint8_t out16[16]) {
+    if (p.dir != dir || p.session_tag != session_tag) return false;
+    if (is_replayed(p.seq_id)) return false;
+    if (has_accepted && p.seq_id > max_seen_seq && (p.seq_id - max_seen_seq) > MAX_FORWARD_JUMP) return false;
+    if (p.epoch_id > p.seq_id / HARDENED_EPOCH) return false;
+
+    EpochState cand; bool adv = false; uint64_t spent_credit = 0;
+    if (find_cached_epoch(p.epoch_id, cand)) {
+        // hit in cur or 7-slot ring buffer (8 recent epochs total)
+    } else if (p.epoch_id > cur.epoch_id && (p.epoch_id - cur.epoch_id) <= MAX_EPOCH_JUMP) {
+        uint64_t jump = p.epoch_id - cur.epoch_id;
+        uint64_t cost = jump - 1;
+        uint64_t need = (jump > SPEC_RESERVE) ? (SPEC_RESERVE + cost) : cost;
+        if (spec_credit < need) return false;
+        spec_credit -= cost; spent_credit = cost;
+        cand = cur;
+        while (cand.epoch_id < p.epoch_id) { advance_epoch(cand, dir); ++spec_advances; }
+        adv = true;
+    } else return false;
+
+    uint64_t seq = p.seq_id;
+    uint64_t m2 = field_with_epoch(cand, 0xA5A5A5A5A5A5A5A5ULL, 101, seq);
+    uint64_t m3 = field_with_epoch(cand, 0x5A5A5A5A5A5A5A5AULL, 102, seq);
+    auto v = [&](int i) { return (p.valid_mask >> i) & 1; };
+    uint64_t cL = 0, cR = 0;
+    auto chk = [&](uint64_t x, uint64_t y) {
+        auto [s0, s1] = seal128(cand, x, y, seq, p.session_tag, p.pkt_type, p.regime_flag);
+        if (((s0 ^ p.seal0) | (s1 ^ p.seal1)) == 0) { cL = x; cR = y; return true; }
+        return false;
+    };
+
+    bool ok = false;
+    if (!ok && v(0) && v(1) && chk(p.branch[0], p.branch[1])) ok = true;
+    if (!ok && v(0) && v(2) && chk(p.branch[0], p.branch[0] ^ p.branch[2] ^ m2)) ok = true;
+    if (!ok && v(1) && v(2) && chk(p.branch[1] ^ p.branch[2] ^ m2, p.branch[1])) ok = true;
+    if (!ok && v(0) && v(3) && chk(p.branch[0], rotl64(p.branch[0] ^ p.branch[3] ^ m3, 64 - 17))) ok = true;
+    if (!ok && v(1) && v(3) && chk(rotl64(p.branch[1], 17) ^ p.branch[3] ^ m3, p.branch[1])) ok = true;
+    if (!ok && v(2) && v(3)) {
+        uint64_t rhs = (p.branch[2] ^ m2) ^ (p.branch[3] ^ m3);
+        for (int b0 = 0; b0 <= 1 && !ok; ++b0) {
+            uint64_t tR = static_cast<uint64_t>(b0); int cur_b = 0;
+            for (int st = 0; st < 63; ++st) {
+                int nxt = (cur_b + 17) % 64;
+                if (((tR >> cur_b) & 1ULL) ^ ((rhs >> nxt) & 1ULL)) tR |= (1ULL << nxt);
+                cur_b = nxt;
+            }
+            if (chk(tR ^ p.branch[2] ^ m2, tR)) ok = true;
+        }
+    }
+    if (!ok) { secure_wipe(&cand, sizeof(cand)); return false; }
+
+    auto [pL, pR] = dec128(cand, cL, cR, seq);
+    std::memcpy(out16, &pL, 8); std::memcpy(out16 + 8, &pR, 8);
+    if (adv) {
+        spec_credit = std::min<uint64_t>(SPEC_CREDIT_MAX, spec_credit + spent_credit);
+        while (cur.epoch_id < p.epoch_id) {
+            push_prev_epoch(cur);
+            if (cur.epoch_id + 1 == p.epoch_id) cur = cand; else advance_epoch(cur, dir);
+            ++epoch_ratchets;
+        }
+    }
+    secure_wipe(&cand, sizeof(cand));
+    mark_accepted(seq);
+    return true;
+}
+\end{lstlisting}
+
+\begin{lstlisting}[label={lst:session},caption={Pending re-handshake isolation and bidirectional Doubt-Loop regime sync (\code{amn256\_sdk.hpp}, lines~811--878).}]
+int on_hello(const uint8_t in[HELLO_SIZE], const uint8_t fresh16[16]) {
+    if (!cur.verify(in)) return HS_INVALID;
+    Handshake* h = &cur;
+    if (ready) {
+        const uint8_t* pn = in + 8;
+        const uint8_t* echo = in + 24;
+        bool belongs_active = ct_equal(pn, cur.peer_nonce, 16) || ct_equal(echo, cur.my_nonce, 16);
+        if (!belongs_active) {
+            if (has_pend && (ct_equal(echo, pend.my_nonce, 16) || ct_equal(pn, pend.peer_nonce, 16))) {
+                h = &pend;
+            } else {
+                pend.begin(cur.master, cur.role, fresh16);
+                has_pend = true; h = &pend;
+            }
+        }
+    }
+    bool was_established = h->established();
+    int r = h->on_hello(in);
+    if ((r & HS_VALID) && h->established() && !was_established) {
+        if (h == &pend) { cur = pend; has_pend = false; pend.wipe(); }
+        install(cur);
+    }
+    if (ready) r |= HS_ESTABLISHED;
+    return r;
+}
+
+void sync_regime() {
+    tx.advertise_hardened = rx.under_attack;
+    bool want = rx.peer_regime != 0;
+    if (want != tx.hardened_regime) tx.set_hardened(want);
+}
+\end{lstlisting}
+
+\begin{table}[htbp]
+\centering
+\caption{Pure C ABI contract exported by \code{app\_core\_sdk/amn256\_c\_bridge.cpp} (serialized via \code{LockedSession}).}
+\label{tab:c_abi}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{5.0cm} p{2.3cm} X@{}}
+\toprule
+\textbf{C Symbol (\code{extern "C"})} & \textbf{Return} & \textbf{Semantics \& Wire Contract} \\
+\midrule
+\code{amn256\_derive\_master(pw, len, out32)} & \code{0 / -1} & Stretches passphrase via $\PBKDF$ ($200{,}000$ iter) into 32~B \code{master}. \\
+\code{amn256\_session\_create(m32, role, n16)} & \code{void* / NULL} & Allocates \code{LockedSession}, calls \code{Session::begin(m32, role\&1, n16)}. \\
+\code{amn256\_session\_destroy(handle)} & \code{void} & Destroys \code{LockedSession}; destructors invoke \code{secure\_wipe()}. \\
+\code{amn256\_session\_make\_hello(h, out56)} & \code{56 / -1} & Emits authenticated 56-byte \code{HELLO} packet. \\
+\code{amn256\_session\_on\_hello(h, in56, f16)} & \code{HelloResult} & Processes incoming \code{HELLO} with fresh nonce \code{f16} for pending re-handshake. \\
+\code{amn256\_session\_is\_ready(handle)} & \code{1 / 0} & Returns \code{1} iff 3-way handshake completed and data keys are installed. \\
+\code{amn256\_session\_encode\_block(h, i16, t, o72)} & \code{72 / -1} & Encodes one 16~B block into a naturally aligned 72~B wire packet. \\
+\code{amn256\_session\_decode\_block(h, i72, o16)} & \code{16 / 0 / -1} & Authenticates, heals ($\le 2$ branches), decrypts, updates Doubt Loop. \\
+\code{amn256\_session\_encode\_voice\_20ms(h, p, o)} & \code{432 / -1} & Encodes 160 PCM16 samples into 6 stateless ADPCM \code{WirePacket}s (432~B). \\
+\code{amn256\_session\_decode\_voice\_20ms(h, i, p)} & \code{160 / 0 / -1} & Decodes 432~B voice frame into 160 PCM16 samples using embedded predictor. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newchapter[Archival Metadata and Licensing]{Archival Metadata, Citation, and Licensing}
+\label{app:metadata}
+
+To support long-term academic citation, Zenodo archival minting, and transparent responsible disclosure, \code{AMN-256\_Public\_Lab/} ships with \code{CITATION.cff}, \code{.zenodo.json}, \code{SECURITY.md}, and dual licensing:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Source Code (\code{*.hpp}, \code{*.cpp}, \code{Makefile}, \code{verify.sh}):} Apache License, Version~2.0 (\code{LICENSE}).
+  \item \textbf{Technical Monograph (\code{paper/*}) and Documentation (\code{docs/*}, \code{README.md}):} Creative Commons Attribution 4.0 International (\textbf{CC-BY-4.0}).
+\end{itemize}
+
+\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize,caption={Verbatim \code{CITATION.cff} shipped at the root of \code{AMN-256\_Public\_Lab/}.}]
+cff-version: 1.2.0
+title: "AMN-256: Beyond Static Cryptography -- Self-Healing, Attack-Hardening Wire Codec"
+type: software
+version: "1.0.0"
+date-released: "2026-12-05"
+authors:
+  - family-names: "Wahbi"
+    given-names: "Mehdi"
+    orcid: "https://orcid.org/0009-0007-0110-9437"
+    affiliation: "Independent Researcher, Casablanca, Morocco"
+license: Apache-2.0
+preferred-citation:
+  type: report
+  title: "AMN-256: Beyond Static Cryptography -- Self-Healing, Attack-Hardening Wire Codec (v1.0)"
+  authors:
+    - family-names: "Wahbi"
+      given-names: "Mehdi"
+      orcid: "https://orcid.org/0009-0007-0110-9437"
+  year: 2026
+  month: 12
+  version: "1.0.0"
+  notes: "Code: Apache-2.0; Monograph: CC-BY-4.0. Frozen core SHA-256: 42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d."
+\end{lstlisting}
+
+\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize,caption={Verbatim \code{.zenodo.json} archival metadata shipped at the root of \code{AMN-256\_Public\_Lab/}.}]
+{
+  "title": "AMN-256: Beyond Static Cryptography -- Self-Healing, Attack-Hardening Wire Codec (v1.0)",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "publication_date": "2026-12-05",
+  "creators": [
+    {
+      "name": "Wahbi, Mehdi",
+      "affiliation": "Independent Researcher, Casablanca, Morocco",
+      "orcid": "0009-0007-0110-9437"
+    }
+  ],
+  "license": "Apache-2.0",
+  "access_right": "open",
+  "language": "eng",
+  "notes": "Code is licensed under Apache-2.0; the technical monograph and documentation are licensed under CC-BY-4.0."
+}
+\end{lstlisting}
+
+\begin{noticebox}[amnTeal]{Responsible Disclosure Summary (\code{SECURITY.md})}
+Cryptanalytic breaks, algebraic distinguishers, protocol-level attacks, or implementation vulnerabilities targeting \code{app\_core\_sdk/amn256\_sdk.hpp} (SHA-256 \code{42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d}) are explicitly invited via GitHub Security Advisories with minimal C++17 proof-of-concept reproducers. Confirmed findings are acknowledged within 7~days and credited in \code{SECURITY.md} and subsequent monograph revisions.
+\end{noticebox}
+
+% ==============================================================================
+% BIBLIOGRAPHY (ALL VERIFIED 2026 URLS VERBATIM)
+% ==============================================================================
+\clearpage
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}
+
+\bibitem{nist_ascon_2025}
+M.~S.~Turan, K.~A.~McKay, D.~Chang, J.~Kang, and J.~Kelsey,
+``Ascon-Based Lightweight Cryptography Standards for Constrained Devices: Authenticated Encryption, Hash, and Extendable Output Functions,''
+\emph{NIST Special Publication 800-232}, National Institute of Standards and Technology, Aug. 2025.
+Available: \url{https://csrc.nist.gov/pubs/sp/800/232/final}
+
+\bibitem{signal_spqr_2025}
+G.~Connell and R.~Schmidt,
+``Signal Protocol and Post-Quantum Ratchets,''
+\emph{Signal Blog} (Sparse Post-Quantum Ratchet, SPQR), Oct. 2025.
+Available: \url{https://signal.org/blog/spqr/}
+
+\bibitem{ietf_wg_pqc_2026}
+\emph{Post-quantum bootstrap profile for WireGuard} (\code{draft-liu-iotops-pqc-wireguard-00}),
+IETF Internet-Draft, IOTOPS working group, revision~00, 2026.
+Available: \url{https://datatracker.ietf.org/doc/draft-liu-iotops-pqc-wireguard/00}
+
+\bibitem{michel_quic_fec_arxiv}
+F.~Michel, Q.~De~Coninck, and O.~Bonaventure,
+``QUIC-FEC: Bringing the Benefits of Forward Erasure Correction to QUIC,''
+\emph{arXiv preprint arXiv:1904.11326}, 2019.
+Available: \url{https://arxiv.org/abs/1904.11326}
+
+\bibitem{michel_quic_fec_draft}
+F.~Michel, Q.~De~Coninck, and O.~Bonaventure,
+``Forward Erasure Correction for QUIC (\code{draft-michel-quic-fec}),''
+\emph{IETF Internet-Draft}.
+Available: \url{https://francoismichel.github.io/i-d-quic-fec/draft-michel-quic-fec.html}
+
+\bibitem{bec_trap_2026}
+V.~R.~Kebande,
+``AoNT Trap: Borromean-Entangled Mutable Chameleon Trapdoor Hash All-or-Nothing Stream Cipher'' (BEC-Trap),
+\emph{arXiv preprint arXiv:2608.18403v1}, 2026.
+Available: \url{https://arxiv.org/html/2608.18403v1}
+
+\bibitem{aq_tesla_2026}
+E.~Abouelkheir and A.~Alhalangy,
+``AQ-TESLA: Adaptive Hybrid QKD--TESLA Authentication for Edge-Assisted 6G Internet of Things Networks,''
+\emph{Applied Sciences}, vol.~16, no.~19, art.~9562, Sep. 2026, doi:10.3390/app16199562.
+Available: \url{https://www.mdpi.com/2076-3417/16/19/9562}
+
+\bibitem{fips180_4}
+National Institute of Standards and Technology (NIST),
+``Secure Hash Standard (SHS),''
+\emph{Federal Information Processing Standards Publication FIPS 180-4}, Aug. 2015.
+
+\bibitem{rfc4231}
+M.~Nystrom,
+``Identifiers and Test Vectors for HMAC-SHA-224, HMAC-SHA-256, HMAC-SHA-384, and HMAC-SHA-512,''
+\emph{IETF Request for Comments RFC 4231}, Dec. 2005.
+
+\bibitem{rfc8018}
+K.~Moriarty, B.~Kaliski, and A.~Rusch,
+``PKCS \#5: Password-Based Cryptography Specification Version 2.1 (PBKDF2),''
+\emph{IETF Request for Comments RFC 8018}, Jan. 2017.
+
+\end{thebibliography}

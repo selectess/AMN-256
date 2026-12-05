@@ -1,0 +1,127 @@
+\newchapter{Formal Wire Format and $O(1)$ Memory Architecture}
+\label{sec:wire}
+
+\subsection{Natural 8-Byte Alignment of the 72-Byte \code{WirePacket}}
+
+Early prototypes of compact wire codecs frequently apply \code{\#pragma pack(push, 1)} to eliminate compiler-inserted struct padding. During strict UndefinedBehaviorSanitizer (\code{-fsanitize=undefined -fno-sanitize-recover=undefined}) verification of AMN-256, placing \code{uint64\_t seq\_id} at byte offset~4 immediately after \code{uint32\_t session\_tag} triggered a real runtime misalignment fault whenever C++ algorithms (such as \code{std::sort} or range-based reference binding) formed a \code{const uint64\_t\&} reference to an unaligned member---a class of defect that can also raise \code{SIGBUS} on strict-alignment ARM processors.
+
+AMN-256 v1.0 resolves this defect permanently at \textbf{zero byte overhead} by grouping the 4-byte \code{session\_tag} with the four 1-byte control fields in bytes \code{0..7}, placing all eight 64-bit words on exact 8-byte boundaries (\code{8, 16, 24, 32, 40, 48, 56, 64}). Compile-time assertions in \code{amn256\_sdk.hpp} enforce the ABI across every compiler and architecture:
+
+\begin{lstlisting}[caption={Naturally aligned 72-byte \code{WirePacket} ABI with compile-time layout proofs (\code{app\_core\_sdk/amn256\_sdk.hpp}).},label={lst:wirepacket}]
+struct WirePacket {
+    uint32_t session_tag = 0;  // offset 0..3   public routing tag, SEALED
+    uint8_t  dir = 0;          // offset 4      0=A->B, 1=B->A, SEALED
+    uint8_t  pkt_type = 0;     // offset 5      1=CHAT 2=VOICE 3=SMS, SEALED
+    uint8_t  valid_mask = 0x0F;// offset 6      erasure marker: deliberately NOT sealed
+    uint8_t  regime_flag = 0;  // offset 7      peer hardening signal, SEALED
+    uint64_t seq_id = 0;       // offset 8..15  per-direction sequence, SEALED (tweak)
+    uint64_t epoch_id = 0;     // offset 16..23 causal epoch index, SEALED
+    uint64_t branch[4]{};      // offset 24..55 four 64-bit GF(2) branches
+    uint64_t seal0 = 0;        // offset 56..63 first 64 bits of constant-time seal
+    uint64_t seal1 = 0;        // offset 64..71 second 64 bits of constant-time seal
+};
+static_assert(sizeof(WirePacket) == 72, "WirePacket must be exactly 72 bytes");
+static_assert(alignof(WirePacket) == 8, "WirePacket must be naturally 8-byte aligned");
+static_assert(offsetof(WirePacket, pkt_type) == 5, "pkt_type must be at byte offset 5");
+static_assert(offsetof(WirePacket, regime_flag) == 7, "regime_flag must be at byte offset 7");
+static_assert(offsetof(WirePacket, seq_id) == 8, "seq_id must be 8-byte aligned");
+\end{lstlisting}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig03_wire_layout.pdf}
+  \caption{Exact byte-offset layouts of the three AMN-256 wire formats: (a)~the naturally 8-byte-aligned 72-byte \code{WirePacket} distinguishing sealed header bytes from unsealed \code{valid\_mask}; (b)~the 56-byte authenticated 3-way \code{HELLO} frame; and (c)~the stateless 20~ms IMA-ADPCM voice payload ($96\text{ B} \to 6 \times 72 = 432\text{ B}$ wire).}
+  \label{fig:wire_layout}
+\end{figure}
+
+Table~\ref{tab:wire_fields} documents the exact role, offset, size, and authentication boundary of every byte inside \code{WirePacket}. All multi-byte fields use little-endian host representation on \code{x86\_64} and \code{ARM64} (portable explicit serialization is straightforward if big-endian hardware is targeted in the future).
+
+\begin{table}[htbp]
+\centering
+\caption{Complete field specification of \code{amn256::WirePacket} (72 bytes, zero padding, \code{alignof == 8}).}
+\label{tab:wire_fields}
+\small
+\begin{tabularx}{\linewidth}{@{}llllX@{}}
+\toprule
+\textbf{Offsets} & \textbf{Size} & \textbf{Field} & \textbf{Sealed?} & \textbf{Protocol Semantics} \\
+\midrule
+\code{0..3}   & 4~B  & \code{session\_tag} & \textbf{Yes} & Public 32-bit routing identifier derived by handshake; allows blind stateless UDP relays to forward packets without accessing keys. \\
+\code{4}      & 1~B  & \code{dir}          & \textbf{Yes} & Direction bit ($\{0, 1\}$); cryptographically isolates $A\to B$ from $B\to A$ to prevent reflection attacks. \\
+\code{5}      & 1~B  & \code{pkt\_type}    & \textbf{Yes} & Logical payload channel (\code{1}=Message, \code{2}=Voice 20~ms, \code{3}=Compact text); bound into \code{seal128()} to block cross-type confusion. \\
+\code{6}      & 1~B  & \code{valid\_mask}  & \emph{No}    & 4-bit erasure hint (\code{0x0F} = all valid, \code{0x0C} = $B_0,B_1$ erased). Deliberately unsealed so relays can flag lost branches without breaking authentication. \\
+\code{7}      & 1~B  & \code{regime\_flag} & \textbf{Yes} & Receiver-to-sender Doubt Loop signal (\code{0}=normal 32, \code{1}=hardened 8); authenticated so adversaries cannot spoof cadence changes. \\
+\code{8..15}  & 8~B  & \code{seq\_id}      & \textbf{Yes} & Monotonic 64-bit per-direction packet sequence number; acts as Feistel/mask/seal tweak and feeds the 128-bit sliding anti-replay window. \\
+\code{16..23} & 8~B  & \code{epoch\_id}    & \textbf{Yes} & Causal epoch index selecting the chain key \code{ck[4]} and Q24 state from the 8-epoch receiver ring buffer. \\
+\code{24..55} & 32~B & \code{branch[0..3]} & \textbf{Yes*} & Four 64-bit $\F_2^{64}$ projections of $(c_L, c_R)$; any 2 intact branches reconstruct $(c_L, c_R)$ validated against \code{seal0||seal1}. \\
+\code{56..71} & 16~B & \code{seal0, seal1} & (Tag)        & 128-bit constant-time authentication seal over ciphertext and sealed header fields. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Complete Static $O(1)$ Memory Accounting}
+
+A core design requirement of AMN-256 is deterministic $O(1)$ memory consumption with \textbf{zero dynamic heap allocation} during packet encoding, decoding, epoch ratcheting, or voice framing. Every cryptographic and session structure lives inside fixed-size value types whose exact byte footprints have been measured identically on both 64-bit macOS (Apple Clang) and Linux~6.12 \code{x86\_64} (GCC~12.2.0). Table~\ref{tab:memory_map} provides the exact structural breakdown.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact static memory footprint of AMN-256 v1.0 structures on 64-bit LP64 platforms (macOS Apple Clang and Linux GCC~12.2.0 identical).}
+\label{tab:memory_map}
+\small
+\begin{tabularx}{\linewidth}{@{}lrrX@{}}
+\toprule
+\textbf{Type} & \textbf{Size (B)} & \textbf{Align} & \textbf{Internal Member Breakdown} \\
+\midrule
+\code{WirePacket}    & \textbf{72}    & 8 & Header (24~B) + 4 branches (32~B) + 128-bit seal (16~B). Zero padding. \\
+\code{ImaAdpcmState} & \textbf{8}     & 4 & \code{int32\_t valprev} (4~B) + \code{int32\_t index} (4~B). \\
+\code{EpochState}    & \textbf{136}   & 8 & \code{epoch\_id} (8~B) + \code{ck[4]} (32~B) + \code{g[4]} (32~B) + \code{V[4]} (32~B) + \code{morph\_u[4]} (32~B). \\
+\code{Codec}         & \textbf{1,240} & 8 & \code{cur} (136~B) + \code{prev\_ring[7]} (952~B, total 8 epochs = 1,088~B) + sender/receiver counters, 128-bit replay window (\code{replay\_lo/hi}), \code{spec\_credit}, Doubt Loop state, \code{adpcm\_enc}, metadata \& padding (152~B). \\
+\code{Handshake}     & \textbf{72}    & 1 & \code{role} (1~B) + \code{master[32]} (32~B) + \code{my\_nonce[16]} (16~B) + \code{peer\_nonce[16]} (16~B) + flags (2~B) + 5~B struct alignment. \\
+\code{Session}       & \textbf{2,624} & 8 & \code{tx} (1,240~B) + \code{rx} (1,240~B) + \code{cur}/\code{pend} \code{Handshake} ($2 \times 72 = 144$~B, aligned). \\
+\code{LockedSession} & \textbf{2,688}* & 8 & \code{Session} (2,624~B) + platform \code{std::mutex} ($\approx 40$--$64$~B depending on libc/libc++). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{remark}[Memory Trade-Off of the 8-Epoch Ring Buffer]
+Upgrading the receiver cache from 2 epochs (\code{prev}, \code{cur}: $416\text{ B}$ per \code{Codec}, $976\text{ B}$ per \code{Session}) to the 8-epoch sliding ring buffer (\code{EPOCH\_CACHE = 8}) adds $6 \times 136 = 816\text{ B}$ per \code{Codec} (plus 8~B for the 128-bit replay window extension and 8~B for \code{auth\_credit\_tick}), bringing \code{Codec} to $1{,}240\text{ B}$ and a complete bidirectional \code{Session} to $2{,}624\text{ B}$ ($\approx 2.56\text{ KiB}$). In exchange, frame drops under realistic 12-frame (72-packet) UDP jitter dropped from $1{,}290$ frames to \textbf{0} (Section~\ref{sec:epoch}). Even a microcontroller with $64\text{ KiB}$ SRAM or a relay server managing $10{,}000$ concurrent peers ($26.2\text{ MiB}$ total) accommodates $2.62\text{ KiB}$ per session effortlessly.
+\end{remark}
+
+\subsection{Higher-Level Framing: Multi-Block Messages and Stateless 20~ms Voice}
+
+On top of the 16-byte primitive block interface (\code{encode\_block} / \code{decode\_block}), \code{amn256\_sdk.hpp} defines two zero-heap application framing profiles:
+
+\subsubsection{Multi-Block Message Framing ($\le 240\text{ B}$)}
+Plaintext messages of length $\ell \in [0, 240]$ bytes are length-prefixed with a 2-byte little-endian unsigned integer \code{ulen}, zero-padded to $N = \lceil(\ell + 2)/16\rceil \in [1, 16]$ blocks, and encrypted into $N \times 72\text{ B}$ on the wire ($\max = 1{,}152\text{ B}$). On decode, every block must authenticate via \code{decode\_block()}, and \code{ulen} is bounds-checked ($\code{ulen} + 2 \le 16N$) before copying out. Table~\ref{tab:sms_framing} reports the exact wire and Base64 framing budgets verified by \code{amn256\_verify\_morphism.cpp} (including GSM-7 160-character single / 153-character concatenated text-transport sizing with a 3-character \code{"S1:"} prefix).
+
+\begin{table}[htbp]
+\centering
+\caption{Exact message wire size and Base64 framing cost across representative plaintext lengths (\code{amn256\_verify\_morphism.cpp}).}
+\label{tab:sms_framing}
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+\textbf{Plaintext (B)} & \textbf{16~B Blocks $N$} & \textbf{Wire Size (B)} & \textbf{Base64 + \code{"S1:"} (chars)} & \textbf{GSM-7 Parts} \\
+\midrule
+$14$  & $1$  & $72$    & $99$    & $1$  \\
+$30$  & $2$  & $144$   & $195$   & $2$  \\
+$64$  & $5$  & $360$   & $483$   & $4$  \\
+$185$ & $12$ & $864$   & $1{,}155$ & $8$  \\
+$240$ & $16$ & $1{,}152$ & $1{,}539$ & $11$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Stateless 20~ms IMA-ADPCM Voice Framing ($432\text{ B}$ / Frame)}
+A naive stateful IMA-ADPCM voice stream encodes $160$ PCM16 samples ($20\text{ ms}$ at $8\text{ kHz}$, $320\text{ B}$ raw) into $80\text{ B}$ ($5$ blocks = $360\text{ B}$ wire), maintaining continuous predictor state $(\code{valprev}, \code{index})$ across packets. While $50\%$ \emph{intra-packet} branch loss is healed transparently, losing a \emph{single complete UDP datagram} permanently desynchronizes a stateful ADPCM decoder, injecting severe crackle and DC drift for seconds afterward.
+
+AMN-256 v1.0 eliminates this defect cleanly by making every 20~ms voice frame \textbf{self-contained and stateless at the decoder}:
+\begin{equation}
+\small
+  \underbrace{\code{valprev}\,(2\text{ B}) \parallel \code{index}\,(1\text{ B}) \parallel \code{ctr}\,(2\text{ B})}_{5\text{ B embedded predictor header}}
+  \;\parallel\;
+  \underbrace{\code{adpcm\_nibbles}\,(80\text{ B})}_{160\text{ samples @ }8\text{ kHz}}
+  \;\parallel\;
+  \underbrace{0^{11}}_{11\text{ B pad}}
+  \;=\; 96\text{ B} \;=\; 6 \times 16\text{ B}.
+\end{equation}
+Encrypting all 6 blocks produces $6 \times 72 = \mathbf{432\text{ B}}$ per $20\text{ ms}$ frame ($50\text{ frames/s} \Rightarrow \mathbf{172.8\text{ kbit/s}}$ wire payload rate). At the receiver, \code{decode\_voice\_20ms()} instantiates a fresh stack-local \code{ImaAdpcmState}, seeds $(\code{valprev}, \code{index})$ directly from decrypted bytes \code{0..2}, and decodes all 160 samples identically to a lossless reference pass---even under $30\%$ whole-frame loss or multi-frame handover blackouts (verified bit-exact on $695/695$ surviving frames in \code{amn256\_selftest} and $11{,}941/11{,}941$ frames in \code{amn256\_warzone\_duplex}).
