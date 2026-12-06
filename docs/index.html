@@ -1,0 +1,4101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMN-256 — Beyond Static Cryptography | Self-Healing Resilient Wire Codec (v1.0)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%230F172A'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23FFFFFF' font-family='monospace' font-weight='700' font-size='12'%3E256%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="AMN-256 (Adaptive Morphic Nucleus): A self-healing, attack-hardening resilient wire codec in zero-dependency C++17. Live 64-bit GF(2) 2-of-4 simulator, 72-byte WirePacket ABI inspector, 120s Warzone telemetry, and Dual-OS verification." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="AMN-256 — Beyond Static Cryptography (v1.0)" />
+  <meta property="og:description" content="Adaptive Morphic Nucleus: Self-healing 72-byte GF(2) wire codec, wired Doubt Loop, 120s Warzone telemetry, and Dual-OS macOS/Linux verification in zero-dependency C++17." />
+  <meta property="og:url" content="https://selectess.github.io/AMN-256/" />
+  <meta property="og:image" content="https://selectess.github.io/AMN-256/assets/amn256_hero_banner.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AMN-256 — Beyond Static Cryptography (v1.0)" />
+  <meta name="twitter:description" content="Self-healing 72-byte GF(2) resilient wire codec in zero-dependency C++17 with live 64-bit BigInt simulator and real Warzone telemetry." />
+  <meta name="twitter:image" content="https://selectess.github.io/AMN-256/assets/amn256_hero_banner.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-paper: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-hairline: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --ink-primary: #0F172A;
+      --ink-secondary: #475569;
+      --ink-muted: #64748B;
+      --cobalt: #1D4ED8;
+      --cobalt-hover: #1E40AF;
+      --cobalt-tint: #EFF6FF;
+      --cobalt-border: #BFDBFE;
+      --teal: #0F766E;
+      --teal-tint: #F0FDFA;
+      --teal-border: #99F6E4;
+      --amber: #B45309;
+      --amber-bg: #FFFBEB;
+      --amber-border: #F59E0B;
+      --crimson: #B91C1C;
+      --crimson-bg: #FEF2F2;
+      --crimson-border: #FECACA;
+      --well-bg: #0B1120;
+      --well-surface: #11192E;
+      --well-border: #1E293B;
+      --well-ink: #E2E8F0;
+      --well-muted: #94A3B8;
+      --sig-cyan: #38BDF8;
+      --sig-teal: #2DD4BF;
+      --sig-amber: #FBBF24;
+      --sig-red: #F87171;
+      --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+      --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --max-w: 1280px;
+      --radius: 4px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+
+    body {
+      margin: 0;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      background-color: var(--bg-paper);
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+      background-size: 28px 28px;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a { color: var(--cobalt); text-decoration: none; }
+    a:hover { text-decoration: underline; color: var(--cobalt-hover); }
+
+    code, pre, .mono { font-family: var(--font-mono); }
+
+    :focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 2px;
+    }
+
+    /* ---------- Top Sticky Header ---------- */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(248, 250, 252, 0.96);
+      border-bottom: 1px solid var(--border-strong);
+    }
+    .header-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink-primary);
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .brand:hover { text-decoration: none; color: var(--ink-primary); }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11px;
+      display: grid;
+      place-items: center;
+      border-radius: 3px;
+      letter-spacing: -0.04em;
+    }
+    .brand-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+    }
+    .brand-ver {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      background: var(--cobalt-tint);
+      color: var(--cobalt);
+      border: 1px solid var(--cobalt-border);
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links a {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 6px 9px;
+      border-radius: 3px;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-links a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      text-decoration: none;
+    }
+    .nav-links a.active {
+      color: var(--cobalt);
+      background: var(--cobalt-tint);
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:hover { text-decoration: none; }
+    .btn:active { transform: translateY(1px); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-primary {
+      background: var(--cobalt);
+      color: #FFFFFF;
+      border-color: var(--cobalt);
+    }
+    .btn-primary:hover { background: var(--cobalt-hover); border-color: var(--cobalt-hover); color: #FFFFFF; }
+    .btn-dark {
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      border-color: var(--ink-primary);
+    }
+    .btn-dark:hover { background: #1E293B; color: #FFFFFF; }
+    .btn-outline {
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-outline:hover { background: var(--bg-subtle); border-color: #94A3B8; color: var(--ink-primary); }
+    .btn-teal {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--teal);
+    }
+    .btn-teal:hover { background: #115E59; color: #FFFFFF; }
+
+    .mobile-menu-btn {
+      display: none;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 6px 9px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+    .mobile-drawer {
+      display: none;
+      border-top: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      padding: 12px 24px 16px;
+    }
+    .mobile-drawer.open { display: block; }
+    .mobile-drawer-links {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .mobile-drawer-links a {
+      padding: 8px 10px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 3px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      background: var(--bg-paper);
+    }
+
+    /* ---------- Page Layout & Sections ---------- */
+    .container {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    section.spec-section {
+      padding: 64px 0;
+      border-bottom: 1px solid var(--border-strong);
+      scroll-margin-top: 72px;
+    }
+    section.spec-section:last-of-type { border-bottom: none; }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      flex-wrap: wrap;
+    }
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cobalt);
+      margin-bottom: 8px;
+    }
+    .section-num {
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      padding: 2px 6px;
+      border-radius: 2px;
+      font-size: 11px;
+    }
+    .section-title {
+      font-family: var(--font-serif);
+      font-size: clamp(26px, 3vw, 36px);
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      margin: 0;
+      color: var(--ink-primary);
+    }
+    .section-desc {
+      max-width: 720px;
+      margin: 8px 0 0;
+      font-size: 15px;
+      color: var(--ink-secondary);
+    }
+
+    /* ---------- Surface Cards & Badges ---------- */
+    .spec-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 22px;
+      min-width: 0;
+    }
+    .spec-card-flat {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius);
+      padding: 18px;
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 2px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-teal { background: var(--teal-tint); color: var(--teal); border-color: var(--teal-border); }
+    .badge-cobalt { background: var(--cobalt-tint); color: var(--cobalt); border-color: var(--cobalt-border); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); border-color: #FCD34D; }
+    .badge-crimson { background: var(--crimson-bg); color: var(--crimson); border-color: var(--crimson-border); }
+    .badge-slate { background: var(--bg-subtle); color: var(--ink-secondary); border-color: var(--border-strong); }
+
+    /* ---------- 01 Hero ---------- */
+    .hero-section {
+      padding: 44px 0 48px;
+      border-bottom: 1px solid var(--border-strong);
+      scroll-margin-top: 72px;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+    .hero-grid > * { min-width: 0; }
+    .hero-catalog {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal);
+      font-weight: 600;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: nowrap;
+    }
+    .hero-catalog .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      display: inline-block;
+      flex-shrink: 0;
+      transform: translateY(-1px);
+    }
+    .hero-title {
+      font-family: var(--font-serif);
+      font-size: clamp(34px, 4.4vw, 54px);
+      line-height: 1.06;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 0 0 14px;
+      color: var(--ink-primary);
+    }
+    .hero-subtitle {
+      font-size: clamp(16px, 1.5vw, 19px);
+      color: var(--ink-secondary);
+      margin: 0 0 18px;
+      max-width: 660px;
+      line-height: 1.5;
+    }
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 13px;
+      color: var(--ink-secondary);
+      margin-bottom: 22px;
+    }
+    .meta-strip strong { color: var(--ink-primary); font-weight: 600; }
+    .meta-strip .mono { font-size: 12px; }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Verification Stamp Card */
+    .stamp-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--ink-primary);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 4px 4px 0 rgba(15, 23, 42, 0.08);
+    }
+    .stamp-header {
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.05em;
+    }
+    .stamp-body { padding: 16px; }
+    .sha-box {
+      background: var(--well-bg);
+      color: var(--sig-cyan);
+      border: 1px solid var(--well-border);
+      border-radius: 3px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .sha-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--well-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .sha-digest {
+      font-family: var(--font-mono);
+      font-size: 10.6px;
+      letter-spacing: -0.015em;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
+      color: #E2E8F0;
+    }
+    .stamp-rows {
+      display: grid;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .stamp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-hairline);
+      border-radius: 3px;
+    }
+    .stamp-row span:first-child { color: var(--ink-secondary); font-weight: 500; }
+
+    /* Copy Button */
+    .copy-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .copy-btn:hover { background: var(--cobalt-tint); border-color: var(--cobalt); color: var(--cobalt); }
+    .copy-btn.dark {
+      background: #1E293B;
+      border-color: #334155;
+      color: #E2E8F0;
+    }
+    .copy-btn.dark:hover { background: #334155; color: #FFFFFF; }
+    .copy-btn.copied {
+      background: var(--teal) !important;
+      border-color: var(--teal) !important;
+      color: #FFFFFF !important;
+    }
+
+    /* 5-Card KPI Strip */
+    .kpi-strip {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .kpi-cell {
+      padding: 16px 18px;
+      border-right: 1px solid var(--border-hairline);
+    }
+    .kpi-cell:last-child { border-right: none; }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: clamp(20px, 2vw, 25px);
+      font-weight: 700;
+      color: var(--ink-primary);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .kpi-val.accent-cobalt { color: var(--cobalt); }
+    .kpi-val.accent-teal { color: var(--teal); }
+    .kpi-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      margin-top: 4px;
+    }
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Amber Experimental Audit Notice */
+    .audit-notice {
+      margin-top: 20px;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      border-left: 4px solid var(--amber);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      font-size: 13.5px;
+      color: #78350F;
+    }
+    .audit-notice-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--amber);
+      color: #FFFFFF;
+      padding: 3px 7px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .audit-notice strong { color: #451A03; }
+    .audit-notice code {
+      background: rgba(180, 83, 9, 0.1);
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-size: 12px;
+      color: #78350F;
+    }
+
+    /* ---------- 02 Interactive WirePacket ABI + Live GF(2) Simulator ---------- */
+    .abi-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .abi-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .abi-title {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .abi-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .abi-strip {
+      display: grid;
+      grid-template-columns: repeat(13, minmax(0, 1fr));
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+    .abi-field {
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 8px 6px;
+      cursor: pointer;
+      background: var(--bg-paper);
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 68px;
+      font-family: var(--font-mono);
+    }
+    .abi-field:hover { border-color: var(--cobalt); background: var(--cobalt-tint); }
+    .abi-field.selected {
+      border-color: var(--ink-primary);
+      box-shadow: inset 0 0 0 1px var(--ink-primary);
+      background: var(--cobalt-tint);
+    }
+    .abi-field.f-hdr { border-top: 3px solid var(--cobalt); }
+    .abi-field.f-unsealed { border-top: 3px solid var(--amber); background: var(--amber-bg); }
+    .abi-field.f-branch { border-top: 3px solid var(--teal); }
+    .abi-field.f-seal { border-top: 3px solid var(--ink-primary); }
+    .abi-field.f-fault-erased { background: #FEF3C7; border-color: var(--amber); }
+    .abi-field.f-fault-mitm { background: var(--crimson-bg); border-color: var(--crimson); }
+
+    .abi-off { font-size: 10px; color: var(--ink-muted); }
+    .abi-name { font-size: 11px; font-weight: 700; color: var(--ink-primary); word-break: break-word; line-height: 1.2; margin: 3px 0; }
+    .abi-bytes { font-size: 10px; color: var(--ink-secondary); }
+
+    .abi-inspector {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-hairline);
+      border-radius: 3px;
+      font-size: 13px;
+    }
+    .abi-insp-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+    .abi-insp-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
+    .abi-insp-role {
+      grid-column: 1 / -1;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      color: var(--ink-secondary);
+      font-size: 13px;
+    }
+
+    /* Dark Precision Oscilloscope Well */
+    .sim-well {
+      background: var(--well-bg);
+      color: var(--well-ink);
+      border: 1px solid #020617;
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .sim-topbar {
+      padding: 12px 18px;
+      background: #0F172A;
+      border-bottom: 1px solid var(--well-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .sim-topbar-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--sig-cyan);
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .preset-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 3px;
+      border: 1px solid #334155;
+      background: #1E293B;
+      color: #CBD5E1;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-btn:hover { border-color: var(--sig-cyan); color: #FFFFFF; }
+    .preset-btn.active { background: var(--cobalt); border-color: var(--sig-cyan); color: #FFFFFF; }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    }
+    .sim-controls {
+      padding: 20px;
+      border-right: 1px solid var(--well-border);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .sim-output {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .well-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--well-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 12px;
+      flex-wrap: wrap;
+    }
+    .msg-input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .well-input {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      padding: 9px 12px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 3px;
+      color: #F8FAFC;
+      min-width: 0;
+    }
+    .well-input:focus { border-color: var(--sig-cyan); outline: none; }
+
+    .branch-controls {
+      display: grid;
+      gap: 8px;
+    }
+    .branch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--well-surface);
+      border: 1px solid var(--well-border);
+      border-radius: 3px;
+      flex-wrap: wrap;
+    }
+    .branch-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .branch-meta strong { color: var(--sig-teal); }
+    .branch-meta span { color: var(--well-muted); font-size: 11px; margin-left: 6px; }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid #334155;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .seg-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border: none;
+      border-right: 1px solid #334155;
+      background: #0B1120;
+      color: #94A3B8;
+      cursor: pointer;
+    }
+    .seg-btn:last-child { border-right: none; }
+    .seg-btn:hover { color: #FFFFFF; background: #1E293B; }
+    .seg-btn.state-ok { background: #0F766E; color: #FFFFFF; }
+    .seg-btn.state-erased { background: #B45309; color: #FFFFFF; }
+    .seg-btn.state-mitm { background: #B91C1C; color: #FFFFFF; }
+
+    .tamper-toggles {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .tamper-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      background: var(--well-surface);
+      border: 1px solid var(--well-border);
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #CBD5E1;
+      cursor: pointer;
+    }
+    .tamper-check input { accent-color: #EF4444; cursor: pointer; }
+    .tamper-check.active { border-color: #EF4444; background: rgba(185, 28, 28, 0.22); color: #FCA5A5; }
+
+    /* Simulator Status Banner */
+    .sim-status {
+      padding: 12px 14px;
+      border-radius: 3px;
+      border: 1px solid;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+    }
+    .sim-status.ok {
+      background: rgba(15, 118, 110, 0.2);
+      border-color: var(--sig-teal);
+      color: #CCFBF1;
+    }
+    .sim-status.healed {
+      background: rgba(29, 78, 216, 0.24);
+      border-color: var(--sig-cyan);
+      color: #E0F2FE;
+    }
+    .sim-status.rejected {
+      background: rgba(185, 28, 28, 0.25);
+      border-color: var(--sig-red);
+      color: #FEE2E2;
+    }
+    .sim-status-title { font-size: 13px; font-weight: 700; }
+    .sim-status-sub { font-size: 11.5px; opacity: 0.9; }
+
+    .hex-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .hex-cell {
+      padding: 8px 10px;
+      background: #020617;
+      border: 1px solid var(--well-border);
+      border-radius: 3px;
+    }
+    .hex-cell .k { color: var(--well-muted); font-size: 10.5px; display: flex; justify-content: space-between; }
+    .hex-cell .v { color: #E2E8F0; margin-top: 2px; word-break: break-all; }
+    .hex-cell.erased .v { color: var(--sig-amber); }
+    .hex-cell.mitm .v { color: var(--sig-red); }
+
+    .oracle-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .oracle-table th, .oracle-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--well-border);
+      text-align: left;
+    }
+    .oracle-table th { color: var(--well-muted); font-size: 10.5px; text-transform: uppercase; font-weight: 600; }
+    .oracle-table tr.row-hit { background: rgba(45, 212, 191, 0.14); }
+    .oracle-table tr.row-hit td { color: #5EEAD4; font-weight: 600; }
+    .oracle-table tr.row-miss td { color: #94A3B8; }
+    .oracle-table tr.row-skip td { color: #475569; }
+
+    .t17-box {
+      padding: 10px 12px;
+      background: #020617;
+      border: 1px solid #1E3A8A;
+      border-left: 3px solid var(--sig-cyan);
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #BAE6FD;
+    }
+    .recovered-box {
+      padding: 12px 14px;
+      background: #020617;
+      border: 1px solid var(--well-border);
+      border-radius: 3px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .theorem-box {
+      margin-top: 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--cobalt-border);
+      border-left: 4px solid var(--cobalt);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+    .theorem-box strong { color: var(--ink-primary); }
+    .theorem-eq {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--cobalt);
+      background: var(--cobalt-tint);
+      padding: 3px 7px;
+      border-radius: 3px;
+      display: inline-block;
+      margin: 4px 2px;
+    }
+
+    /* ---------- 03 Architecture & Footprint ---------- */
+    .arch-plate {
+      background: var(--well-bg);
+      border: 1px solid var(--ink-primary);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 22px;
+    }
+    .arch-plate-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--well-muted);
+      flex-wrap: wrap;
+    }
+    .arch-img-wrap {
+      cursor: zoom-in;
+      border: 1px solid var(--well-border);
+      border-radius: 3px;
+      overflow: hidden;
+      background: #0B1020;
+    }
+    .arch-img-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .pillar-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .pillar-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cobalt);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .pillar-card h3 {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0 0 8px;
+      color: var(--ink-primary);
+    }
+    .pillar-card p { margin: 0 0 10px; font-size: 14px; color: var(--ink-secondary); }
+    .pillar-card p:last-child { margin-bottom: 0; }
+
+    .mem-abi-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .mem-abi-grid > * { min-width: 0; }
+    .mem-bar-row {
+      margin-bottom: 14px;
+    }
+    .mem-bar-row:last-child { margin-bottom: 0; }
+    .mem-bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      margin-bottom: 5px;
+    }
+    .mem-bar-track {
+      height: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .mem-bar-fill {
+      height: 100%;
+      background: var(--cobalt);
+    }
+    .mem-bar-fill.teal { background: var(--teal); }
+    .mem-bar-fill.ink { background: var(--ink-primary); }
+    .mem-bar-sub { font-size: 12px; color: var(--ink-muted); margin-top: 3px; }
+
+    .c-abi-list {
+      display: grid;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      margin-top: 10px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .c-abi-fn {
+      padding: 6px 9px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-hairline);
+      border-radius: 2px;
+      color: var(--ink-primary);
+      overflow-x: auto;
+      white-space: nowrap;
+      max-width: 100%;
+      min-width: 0;
+    }
+    .c-abi-fn .ret { color: var(--cobalt); font-weight: 600; }
+
+    /* ---------- 04 Warzone & Q24 Interactive Telemetry ---------- */
+    .chart-shell {
+      background: var(--well-bg);
+      border: 1px solid #020617;
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .chart-toolbar {
+      padding: 12px 18px;
+      background: #0F172A;
+      border-bottom: 1px solid var(--well-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-group {
+      display: inline-flex;
+      border: 1px solid #334155;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .tab-btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border: none;
+      border-right: 1px solid #334155;
+      background: #0B1120;
+      color: #94A3B8;
+      cursor: pointer;
+    }
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn:hover { color: #FFFFFF; }
+    .tab-btn.active { background: var(--cobalt); color: #FFFFFF; }
+
+    .phase-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 3px;
+      border: 1px solid #334155;
+      background: #1E293B;
+      color: #CBD5E1;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: var(--teal); border-color: var(--sig-teal); color: #FFFFFF; }
+
+    .chart-canvas-wrap {
+      position: relative;
+      padding: 16px 18px 12px;
+    }
+    canvas.telemetry-canvas {
+      width: 100%;
+      height: 360px;
+      display: block;
+      cursor: crosshair;
+    }
+    .chart-readout {
+      padding: 10px 18px;
+      background: #020617;
+      border-top: 1px solid var(--well-border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #CBD5E1;
+      align-items: center;
+    }
+    .chart-readout .item strong { color: #FFFFFF; }
+    .chart-legend-bar {
+      padding: 10px 18px;
+      border-top: 1px solid var(--well-border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--well-muted);
+      align-items: center;
+      justify-content: space-between;
+    }
+    .legend-items { display: flex; flex-wrap: wrap; gap: 14px; }
+    .legend-swatch {
+      display: inline-block;
+      width: 12px;
+      height: 3px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* ---------- Data Tables ---------- */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+    }
+    table.spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      min-width: 640px;
+    }
+    table.spec-table th {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 700;
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    table.spec-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: top;
+      color: var(--ink-secondary);
+    }
+    table.spec-table tr:last-child td { border-bottom: none; }
+    table.spec-table tbody tr:hover { background: #F8FAFC; }
+    table.spec-table td strong { color: var(--ink-primary); }
+    table.spec-table td a { white-space: nowrap; }
+    table.spec-table td.mono-cell { font-family: var(--font-mono); font-size: 12px; color: var(--ink-primary); }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+    .filter-pill:hover { border-color: var(--cobalt); color: var(--cobalt); }
+    .filter-pill.active { background: var(--ink-primary); border-color: var(--ink-primary); color: #FFFFFF; }
+
+    /* Stats Strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .stat-tile {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .stat-tile .num { font-family: var(--font-mono); font-size: 19px; font-weight: 700; color: var(--ink-primary); }
+    .stat-tile .lbl { font-size: 12.5px; font-weight: 600; color: var(--ink-secondary); margin-top: 3px; }
+    .stat-tile .sub { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+    /* Accordion */
+    details.spec-accordion {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      margin-top: 18px;
+    }
+    details.spec-accordion summary {
+      padding: 14px 18px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14.5px;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      list-style: none;
+    }
+    details.spec-accordion summary::-webkit-details-marker { display: none; }
+    details.spec-accordion summary::after {
+      content: '+ Expand';
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--cobalt);
+      flex-shrink: 0;
+    }
+    details.spec-accordion[open] summary::after { content: '− Collapse'; }
+    details.spec-accordion[open] summary { border-bottom: 1px solid var(--border-hairline); }
+    .accordion-body { padding: 16px 18px; }
+
+    /* ---------- 07 Elasticity Calculator & Roadmap ---------- */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 20px;
+      margin: 22px 0;
+    }
+    .calc-control-group { margin-bottom: 14px; }
+    .calc-control-group:last-child { margin-bottom: 0; }
+    .calc-label {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-secondary);
+      margin-bottom: 7px;
+      display: block;
+    }
+    .choice-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .choice-btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 8px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      background: var(--bg-paper);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .choice-btn strong { display: block; color: var(--ink-primary); font-size: 12px; }
+    .choice-btn.active {
+      background: var(--cobalt-tint);
+      border-color: var(--cobalt);
+      color: var(--cobalt);
+      box-shadow: inset 0 0 0 1px var(--cobalt);
+    }
+    .choice-btn.active strong { color: var(--cobalt); }
+
+    .calc-readout-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .calc-metric {
+      background: var(--well-bg);
+      color: #FFFFFF;
+      border-radius: 3px;
+      padding: 12px;
+      font-family: var(--font-mono);
+    }
+    .calc-metric .m-lbl { font-size: 10.5px; color: var(--well-muted); text-transform: uppercase; }
+    .calc-metric .m-val { font-size: 20px; font-weight: 700; color: var(--sig-cyan); margin-top: 4px; }
+    .calc-metric .m-sub { font-size: 10.5px; color: #CBD5E1; margin-top: 2px; }
+
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 22px;
+    }
+    .roadmap-col {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-top: 3px solid var(--ink-primary);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .roadmap-col.v10 { border-top-color: var(--teal); }
+    .roadmap-col.v11 { border-top-color: var(--cobalt); }
+    .roadmap-col.v20 { border-top-color: var(--amber); }
+    .roadmap-col h3 { font-family: var(--font-serif); font-size: 20px; margin: 8px 0 10px; }
+    .roadmap-col ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-secondary); }
+    .roadmap-col li { margin-bottom: 6px; }
+
+    /* ---------- 08 Reproduce, SHA-256 & BibTeX ---------- */
+    .code-well {
+      background: var(--well-bg);
+      color: #E2E8F0;
+      border-radius: var(--radius);
+      border: 1px solid #020617;
+      overflow: hidden;
+      margin-bottom: 22px;
+      min-width: 0;
+    }
+    .code-well-bar {
+      padding: 9px 14px;
+      background: #0F172A;
+      border-bottom: 1px solid var(--well-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .code-well pre {
+      margin: 0;
+      padding: 16px 18px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      overflow-x: auto;
+      color: #E2E8F0;
+    }
+    #bibPre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .code-comment { color: #64748B; }
+    .code-cmd { color: var(--sig-teal); }
+
+    .repro-bottom {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+      gap: 18px;
+      margin-top: 22px;
+      align-items: start;
+    }
+    .repro-bottom > *, .calc-grid > * { min-width: 0; }
+
+    /* Hero Showcase Plate & Monograph Figures Gallery */
+    .hero-showcase {
+      margin-top: 26px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .hero-showcase-bar {
+      padding: 9px 16px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+    .hero-showcase-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 560px;
+      object-fit: contain;
+      cursor: zoom-in;
+      background: #FFFFFF;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .fig-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .fig-card:hover {
+      border-color: var(--cobalt);
+      box-shadow: 0 4px 16px rgba(29, 78, 216, 0.08);
+    }
+    .fig-thumb-btn {
+      padding: 10px;
+      background: #FFFFFF;
+      border: none;
+      border-bottom: 1px solid var(--border-hairline);
+      cursor: zoom-in;
+      display: block;
+      width: 100%;
+      text-align: left;
+    }
+    .fig-thumb-btn img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: contain;
+      background: #FFFFFF;
+    }
+    .fig-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+    }
+    .fig-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+    .fig-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--ink-primary);
+      line-height: 1.3;
+    }
+    .fig-desc {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    /* ---------- Lightbox Modal ---------- */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.92);
+      padding: 20px;
+      place-items: center;
+    }
+    .lightbox.open { display: grid; }
+    .lightbox-inner {
+      max-width: 1320px;
+      width: 100%;
+      max-height: 92vh;
+      overflow: auto;
+      background: #0F172A;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .lightbox-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: #E2E8F0;
+    }
+    .lightbox-title {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--sig-cyan);
+    }
+    .lightbox-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lightbox-stage {
+      background: #FFFFFF;
+      border-radius: 3px;
+      padding: 8px;
+      text-align: center;
+    }
+    .lightbox-stage.dark-stage { background: #0B1020; }
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: 74vh;
+      width: auto;
+      height: auto;
+      display: inline-block;
+    }
+    .lightbox-caption {
+      font-size: 13px;
+      color: #CBD5E1;
+      line-height: 1.5;
+    }
+
+    /* ---------- Footer ---------- */
+    .site-footer {
+      background: var(--ink-primary);
+      color: #CBD5E1;
+      padding: 40px 0;
+      border-top: 3px solid var(--cobalt);
+    }
+    .footer-grid {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .footer-brand { font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: #FFFFFF; margin-bottom: 6px; }
+    .footer-meta { font-size: 13px; color: #94A3B8; max-width: 560px; }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 13px;
+    }
+    .footer-links a { color: #93C5FD; }
+    .footer-links a:hover { color: #FFFFFF; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1100px) {
+      .hero-grid, .sim-grid, .mem-abi-grid, .calc-grid, .repro-bottom { grid-template-columns: minmax(0, 1fr); }
+      .sim-controls { border-right: none; border-bottom: 1px solid var(--well-border); }
+      .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpi-cell { border-bottom: 1px solid var(--border-hairline); }
+      .abi-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .roadmap-grid { grid-template-columns: minmax(0, 1fr); }
+      .nav-links { display: none; }
+      .mobile-menu-btn { display: inline-flex; }
+    }
+    @media (max-width: 680px) {
+      .container, .header-inner { padding-left: 16px; padding-right: 16px; }
+      section.spec-section { padding: 44px 0; }
+      .kpi-strip { grid-template-columns: minmax(0, 1fr); }
+      .kpi-cell { border-right: none; }
+      .pillars-grid { grid-template-columns: minmax(0, 1fr); }
+      .abi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .abi-inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hex-grid, .recovered-box, .tamper-toggles, .calc-readout-cards, .choice-row, .gallery-grid { grid-template-columns: minmax(0, 1fr); }
+      .header-actions .hide-sm { display: none; }
+      canvas.telemetry-canvas { height: 290px; }
+      .chart-canvas-wrap { padding: 12px 10px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP STICKY NAVIGATION -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#overview">
+        <span class="brand-mark">256</span>
+        <span class="brand-name">AMN-256</span>
+        <span class="brand-ver">v1.0.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#overview" data-nav="overview">Overview</a>
+        <a href="#simulator" data-nav="simulator">Simulator</a>
+        <a href="#architecture" data-nav="architecture">Architecture</a>
+        <a href="#warzone" data-nav="warzone">Warzone Lab</a>
+        <a href="#verification" data-nav="verification">Verification</a>
+        <a href="#figures" data-nav="figures">Figures</a>
+        <a href="#sota" data-nav="sota">2026 SOTA</a>
+        <a href="#boundaries" data-nav="boundaries">Boundaries</a>
+        <a href="#reproduce" data-nav="reproduce">Reproduce</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn btn-outline btn-sm hide-sm" href="https://github.com/selectess/AMN-256" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="https://github.com/selectess/AMN-256/releases/download/v1.0.0/AMN-256_Beyond_Static_Cryptography_v1.0.pdf" target="_blank" rel="noopener noreferrer">PDF (49 pp)</a>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-controls="mobileDrawer">MENU</button>
+      </div>
+    </div>
+    <div class="mobile-drawer" id="mobileDrawer">
+      <div class="mobile-drawer-links">
+        <a href="#overview">01 · Overview</a>
+        <a href="#simulator">02 · Live Simulator</a>
+        <a href="#architecture">03 · Architecture</a>
+        <a href="#warzone">04 · Warzone Lab</a>
+        <a href="#verification">05 · Verification</a>
+        <a href="#figures">06 · Figures Gallery</a>
+        <a href="#sota">07 · 2026 SOTA</a>
+        <a href="#boundaries">08 · Boundaries</a>
+        <a href="#reproduce">09 · Reproduce</a>
+      </div>
+      <a class="btn btn-outline btn-sm" style="width:100%" href="https://github.com/selectess/AMN-256" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 01: HERO & DUAL-OS VERIFICATION STAMP             -->
+    <!-- ========================================================= -->
+    <section class="hero-section" id="overview">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <div class="hero-catalog">
+              <span class="dot"></span>
+              <span>TECHNICAL MONOGRAPH &amp; C++17 REFERENCE LAB · v1.0.0 · DEC 5, 2026</span>
+            </div>
+            <h1 class="hero-title">AMN-256: Beyond Static Cryptography</h1>
+            <p class="hero-subtitle">
+              <strong>Adaptive Morphic Nucleus</strong> — A Self-Healing, Attack-Hardening Resilient Wire Codec in Zero-Dependency C++17. Collapses 12-round Feistel encryption, 4-branch GF(2) erasure recovery, constant-time 128-bit authenticated sealing, causal epoch forward secrecy, and reactive Doubt-Loop hardening into a naturally aligned 72-byte frame.
+            </p>
+
+            <div class="meta-strip">
+              <span><strong>Mehdi Wahbi</strong> · Independent Researcher, Casablanca, Morocco</span>
+              <span>ORCID <a class="mono" href="https://orcid.org/0009-0007-0110-9437" target="_blank" rel="noopener noreferrer">0009-0007-0110-9437</a></span>
+              <span>Code <span class="mono">Apache-2.0</span> · Monograph <span class="mono">CC-BY-4.0</span></span>
+            </div>
+
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="https://github.com/selectess/AMN-256/releases/download/v1.0.0/AMN-256_Beyond_Static_Cryptography_v1.0.pdf" target="_blank" rel="noopener noreferrer">Read 49-Page Monograph (PDF)</a>
+              <a class="btn btn-dark" href="#simulator">Launch Live GF(2) Simulator</a>
+              <a class="btn btn-outline" href="https://github.com/selectess/AMN-256/releases/download/v1.0.0/AMN-256_Public_Lab_v1.0_Release.zip" target="_blank" rel="noopener noreferrer">Download Release v1.0.0 (ZIP)</a>
+              <a class="btn btn-outline" href="https://github.com/selectess/AMN-256" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
+            </div>
+          </div>
+
+          <!-- Frozen Dual-OS Verification Stamp Card -->
+          <aside class="stamp-card" aria-label="Frozen Core Verification Stamp">
+            <div class="stamp-header">
+              <span>FROZEN CORE VERIFICATION STAMP</span>
+              <a href="https://github.com/selectess/AMN-256/actions/runs/47638051000" target="_blank" rel="noopener noreferrer" class="badge badge-teal" style="text-decoration:none;">CI RUN PASS ↗</a>
+            </div>
+            <div class="stamp-body">
+              <div class="sha-box">
+                <div class="sha-label-row">
+                  <span>app_core_sdk/amn256_sdk.hpp · SHA-256</span>
+                  <button type="button" class="copy-btn dark" data-copy="42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d">Copy</button>
+                </div>
+                <div class="sha-digest">42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d</div>
+              </div>
+
+              <div class="stamp-rows">
+                <div class="stamp-row">
+                  <span>macOS Apple Clang (<code class="mono">-O3</code> + UBSan)</span>
+                  <span class="badge badge-teal">137/137 PASS</span>
+                </div>
+                <div class="stamp-row">
+                  <span>Linux 6.12 GCC 12.2 (<code class="mono">-O3</code> + ASan/UBSan)</span>
+                  <span class="badge badge-teal">137/137 PASS</span>
+                </div>
+                <div class="stamp-row">
+                  <span>Memory Safety (ASan / UBSan)</span>
+                  <span class="badge badge-cobalt">0 LEAKS · 0 UB</span>
+                </div>
+                <div class="stamp-row">
+                  <span>Release v1.0.0 Archive</span>
+                  <a href="https://github.com/selectess/AMN-256/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer" class="mono" style="font-size:11.5px; font-weight:600;">60 files · 1.09 MB ↗</a>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Bespoke Editorial Hero Visual Showcase Frame -->
+        <figure class="hero-showcase" style="margin-left:0; margin-right:0; margin-bottom:0;">
+          <div class="hero-showcase-bar">
+            <span><strong>PLATE 00 · SELF-HEALING ALGEBRAIC PROJECTION</strong> — 128-bit Feistel Block → 4 GF(2)⁶⁴ Branches (50% Channel Erasure) → T₁₇ Hamiltonian Chord Ring → Exact Recovery</span>
+            <button type="button" class="copy-btn" id="openHeroBannerBtn">Inspect ⤢</button>
+          </div>
+          <img class="hero-showcase-img" id="heroBannerTrigger" src="./assets/amn256_hero_banner.jpg" alt="AMN-256 visual schematic: optical prism splitting an encrypted stream into four GF(2) branches where two erased channels self-heal through a 64-node Hamiltonian T17 chord ring" />
+        </figure>
+
+        <!-- 5-Metric KPI Spec Strip -->
+        <div class="kpi-strip" role="list" aria-label="Core empirical specifications">
+          <div class="kpi-cell" role="listitem">
+            <div class="kpi-val accent-cobalt">72 B</div>
+            <div class="kpi-label">WirePacket ABI</div>
+            <div class="kpi-sub">alignof == 8 · zero padding</div>
+          </div>
+          <div class="kpi-cell" role="listitem">
+            <div class="kpi-val accent-teal">50%</div>
+            <div class="kpi-label">Intra-Packet Self-Heal</div>
+            <div class="kpi-sub">2-of-4 erasure &amp; silent MitM</div>
+          </div>
+          <div class="kpi-cell" role="listitem">
+            <div class="kpi-val">2,624 B</div>
+            <div class="kpi-label">Static Session Footprint</div>
+            <div class="kpi-sub">O(1) RAM · zero data-plane heap</div>
+          </div>
+          <div class="kpi-cell" role="listitem">
+            <div class="kpi-val accent-teal">0 / 25,000+</div>
+            <div class="kpi-label">Attacks Accepted</div>
+            <div class="kpi-sub">11 Red-Team + 11,550 Warzone</div>
+          </div>
+          <div class="kpi-cell" role="listitem">
+            <div class="kpi-val accent-cobalt">7.08 MB/s</div>
+            <div class="kpi-label">Linux -O3 Round-Trip</div>
+            <div class="kpi-sub">2.16 µs/pkt · 0.23 s Warzone</div>
+          </div>
+        </div>
+
+        <!-- Upfront Amber Research & Audit Notice -->
+        <div class="audit-notice" role="note" aria-label="Experimental Research and Audit Notice">
+          <span class="audit-notice-tag">Audit Notice</span>
+          <div>
+            <strong>Experimental Research Prototype — Not Audited for Production Deployment.</strong>
+            Embedded standard primitives (FIPS 180-4 <code>SHA-256</code>, RFC 4231 <code>HMAC-SHA-256</code>, RFC 8018 <code>PBKDF2-HMAC-SHA-256</code>) pass official known-answer test vectors. However, the custom round mixer (<code>field_with_epoch()</code>) and 128-bit seal (<code>seal128()</code>) have <strong>not yet undergone independent third-party cryptanalysis</strong>, and v1.0 uses a pre-shared passphrase handshake rather than ephemeral post-quantum key establishment (<code>X25519 + ML-KEM-768</code>). See <a href="#boundaries">Section 07</a> and <a href="https://github.com/selectess/AMN-256/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 02: 72-BYTE ABI INSPECTOR & LIVE GF(2) SIMULATOR  -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="simulator">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">02</span> Interactive Cryptographic Laboratory</div>
+            <h2 class="section-title">72-Byte <code>WirePacket</code> ABI &amp; Live 64-Bit GF(2) Self-Healing Simulator</h2>
+            <p class="section-desc">
+              Click any byte field below to inspect the zero-padding C++17 wire ABI, then inject real branch erasures, silent 2-branch MitM bit-flips, or sealed header tampering. The console executes the actual 64-bit <code>BigInt</code> port of <code>field_with_epoch()</code>, 12-round Feistel, <code>seal128()</code>, and the 63-step <code>T₁₇</code> Hamiltonian cycle solver live in your browser.
+            </p>
+          </div>
+          <span class="badge badge-cobalt">Real 64-bit BigInt Algebra</span>
+        </div>
+
+        <!-- Interactive 72-byte WirePacket ABI Map -->
+        <div class="abi-panel">
+          <div class="abi-header-row">
+            <div class="abi-title">sizeof(amn256::WirePacket) == 72 B · alignof == 8 · zero #pragma pack(1)</div>
+            <div class="abi-legend">
+              <span><span class="legend-dot" style="background:#1D4ED8"></span>Sealed Header (23 B)</span>
+              <span><span class="legend-dot" style="background:#B45309"></span>Unsealed Erasure Mask (1 B)</span>
+              <span><span class="legend-dot" style="background:#0F766E"></span>GF(2) Branches (32 B)</span>
+              <span><span class="legend-dot" style="background:#0F172A"></span>128-Bit Seal (16 B)</span>
+            </div>
+          </div>
+
+          <div class="abi-strip" id="abiStrip" role="tablist" aria-label="WirePacket 72-byte field map">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="abi-inspector" id="abiInspector" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Live Oscilloscope Well -->
+        <div class="sim-well">
+          <div class="sim-topbar">
+            <div class="sim-topbar-title">
+              <span>● AMN-256 // LIVE 64-BIT GF(2) 2-OF-4 &amp; T₁₇ SOLVER</span>
+            </div>
+            <div class="preset-bar" id="presetBar">
+              <button type="button" class="preset-btn active" data-preset="clean">1. Clean Packet</button>
+              <button type="button" class="preset-btn" data-preset="erase_b0b1">2. 50% Erasure (B0,B1 → T₁₇)</button>
+              <button type="button" class="preset-btn" data-preset="silent_mitm">3. Silent 2-Br MitM (B0,B2)</button>
+              <button type="button" class="preset-btn" data-preset="three_branch">4. 3-Branch Attack (Reject)</button>
+              <button type="button" class="preset-btn" data-preset="header_tamper">5. Header regime_flag Tamper</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <!-- Left Control Rack -->
+            <div class="sim-controls">
+              <div>
+                <div class="well-label">
+                  <span>16-Byte Plaintext Block (Forensic Case 1 Default)</span>
+                  <span id="simSeqLabel">seq_id=0 · epoch_id=0</span>
+                </div>
+                <div class="msg-input-row">
+                  <input type="text" id="simPlaintext" class="well-input" maxlength="16" value="RIFF$}..WAVEfmt " aria-label="16-byte plaintext message" />
+                  <button type="button" class="btn btn-teal btn-sm" id="simNextSeqBtn">Next seq++</button>
+                </div>
+                <div style="font-family:var(--font-mono); font-size:11px; color:var(--well-muted); margin-top:5px;" id="simPlainHex"></div>
+              </div>
+
+              <div>
+                <div class="well-label">
+                  <span>Channel Fault Injection — 4 × 64-Bit GF(2) Branches</span>
+                  <span id="simMaskBadge" style="color:var(--sig-amber);">valid_mask = 0x0F</span>
+                </div>
+                <div class="branch-controls" id="branchControls">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <div>
+                <div class="well-label">
+                  <span>Sealed Header Tampering (1-Bit Flip)</span>
+                  <span>Zero State Poisoning</span>
+                </div>
+                <div class="tamper-toggles">
+                  <label class="tamper-check" id="lblTamperTag">
+                    <input type="checkbox" id="chkTamperTag" />
+                    <span>Flip <code>session_tag</code> bit 0</span>
+                  </label>
+                  <label class="tamper-check" id="lblTamperRegime">
+                    <input type="checkbox" id="chkTamperRegime" />
+                    <span>Flip <code>regime_flag</code> bit 0</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="t17-box" id="t17Panel">
+                <!-- Live T17 solver trace -->
+              </div>
+            </div>
+
+            <!-- Right Algebraic Readout -->
+            <div class="sim-output">
+              <div class="sim-status ok" id="simStatusBanner">
+                <div>
+                  <div class="sim-status-title" id="simStatusTitle">VERIFIED &amp; RECOVERED</div>
+                  <div class="sim-status-sub" id="simStatusSub">Direct pair (B0, B1) verified against constant-time 128-bit seal.</div>
+                </div>
+                <span class="badge badge-teal" id="simStatusPill">16/16 B EXACT</span>
+              </div>
+
+              <div>
+                <div class="well-label">
+                  <span>Wire Branch &amp; Seal Register State (64-Bit Hex)</span>
+                  <span id="simFaultSummary">0 branch faults · 0 header faults</span>
+                </div>
+                <div class="hex-grid" id="simHexGrid">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <div>
+                <div class="well-label">
+                  <span>6-Pair Seal Oracle Execution Order (<code>decode_impl</code>)</span>
+                  <span>Constant-Time Seal Compare</span>
+                </div>
+                <div style="overflow-x:auto; background:#020617; border:1px solid var(--well-border); border-radius:3px;">
+                  <table class="oracle-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Pair</th>
+                        <th>Algebraic Reconstruction</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="oracleTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="recovered-box">
+                <div>
+                  <div class="well-label" style="margin-bottom:3px;"><span>Recovered 16 B ASCII</span></div>
+                  <div id="simRecoveredAscii" style="color:#5EEAD4; font-weight:700; font-size:13.5px;"></div>
+                </div>
+                <div>
+                  <div class="well-label" style="margin-bottom:3px;"><span>Recovered 16 B Hex</span></div>
+                  <div id="simRecoveredHex" style="color:#CBD5E1; overflow-wrap:break-word; word-break:normal;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Theorem 4.2 Callout -->
+        <div class="theorem-box">
+          <strong>Theorem 4.2 (Single-Cycle Invertibility of <code>T₁₇</code> over GF(2)⁶⁴):</strong>
+          Because <span class="theorem-eq">gcd(17, 64) = 1</span>, the linear operator <span class="theorem-eq">T₁₇(x) = x ⊕ rotl₆₄(x, 17)</span> induces a single 64-element Hamiltonian bit cycle <span class="theorem-eq">0 → 17 → 34 → 51 → 4 → … → 47</span>, giving <span class="theorem-eq">rank(T₁₇) = 63</span> and exact 2-element kernel <span class="theorem-eq">ker(T₁₇) = {0, 1⁶⁴}</span>. When both direct branches <code>B0</code> and <code>B1</code> are erased or corrupted, the receiver solves <code>(B2 ⊕ m2) ⊕ (B3 ⊕ m3) = T₁₇(cR)</code> in 63 bit-steps for <code>b₀ ∈ {0, 1}</code> and disambiguates the unique true ciphertext in constant time via <code>seal128()</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 03: UNIFIED ARCHITECTURE & O(1) MEMORY FOOTPRINT  -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">03</span> Systems Architecture &amp; Memory Bounds</div>
+            <h2 class="section-title">Unified Resilient Pipeline &amp; Strict <em>O</em>(1) Memory Footprint</h2>
+            <p class="section-desc">
+              AMN-256 executes the entire transport, encryption, 2-of-4 erasure coding, causal epoch ratcheting, anti-replay, and Doubt-Loop control plane inside a fixed 2,624-byte <code>Session</code> struct with zero dynamic heap allocation in the hot path.
+            </p>
+          </div>
+        </div>
+
+        <!-- Existing Verified SVG Diagram -->
+        <div class="arch-plate">
+          <div class="arch-plate-bar">
+            <span>FIGURE 01 · docs/amn256_architecture.svg · End-to-End TX → Hostile Link → RX &amp; Doubt-Loop Feedback</span>
+            <button type="button" class="copy-btn dark" id="openLightboxBtn">Inspect Full Resolution ⤢</button>
+          </div>
+          <div class="arch-img-wrap" id="archImgTrigger" title="Click to inspect full-size architecture diagram">
+            <img src="./amn256_architecture.svg" alt="AMN-256 end-to-end architecture: payload stream, TX encoder with PBKDF2/handshake/ratchet/Feistel/GF(2)/128-bit seal, hostile UDP channel, RX decoder with 8-epoch ring buffer and wired Doubt Loop, and verified Warzone output" />
+          </div>
+        </div>
+
+        <!-- 4 Architectural Pillars -->
+        <div class="pillars-grid">
+          <article class="pillar-card">
+            <div class="pillar-num">Pillar 01 · Symmetric Core</div>
+            <h3>12-Round Feistel &amp; Domain-Separated <code>field_with_epoch()</code></h3>
+            <p>Each 16-byte block is encrypted via a 12-round balanced Feistel network tweaked by <code>seq_id</code>, direction <code>dir</code>, per-epoch SHA-256 chain key <code>ck[4]</code>, and Q24 integer dynamical state <code>(g, V, morph_u)</code>.</p>
+            <p>Strict domain separation isolates Feistel rounds (<code>domain_r = 0..11</code>), branch whitening masks (<code>101..102</code>), and the 128-bit seal (<code>200..203</code>).</p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-num">Pillar 02 · Causal Forward Secrecy</div>
+            <h3>8-Epoch Receiver Ring Buffer &amp; Theorem 5.1 Jitter Bounds</h3>
+            <p><code>advance_epoch()</code> evolves <code>ck' = SHA-256("AMNrchv1" || ck || ep+1 || dir)</code>. The sender overwrites <code>cur</code> in-place; the receiver maintains <code>EPOCH_CACHE = 8</code> slots with <code>secure_wipe()</code> on every eviction.</p>
+            <p>Aligned with a 128-bit sliding anti-replay window, Theorem 5.1 guarantees zero jitter drops up to <strong>128 packets (21 voice frames)</strong> in normal mode (<code>epoch_size = 32</code>) and <strong>57 packets (9 voice frames)</strong> in hardened mode (<code>epoch_size = 8</code>).</p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-num">Pillar 03 · Session Establishment</div>
+            <h3>3-Way Authenticated <code>HELLO</code> Handshake (56 B)</h3>
+            <p>Embedded FIPS 180-4 <code>SHA-256</code>, RFC 4231 <code>HMAC-SHA-256</code>, and RFC 8018 <code>PBKDF2-HMAC-SHA-256</code> (200,000 iterations) authenticate 56-byte <code>HELLO</code> frames carrying fresh 128-bit nonces and peer echoes.</p>
+            <p>Session keys, 128-bit salt, and 32-bit <code>session_tag</code> install only once the peer echoes our fresh nonce; pending re-handshakes never reset an active live session.</p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-num">Pillar 04 · Resilient Telecom Media</div>
+            <h3>Stateless 20 ms IMA-ADPCM Voice Framing</h3>
+            <p>160 PCM16 samples (8 kHz) compress 4:1 into 80 B IMA-ADPCM plus a 5-byte embedded predictor header <code>(valprev, index, frame_ctr)</code> inside a 96-byte plaintext payload — mapping cleanly to <code>6 × 72 B = 432 B</code> on wire (<code>172.8 kbit/s</code>).</p>
+            <p>Because predictor state travels inside every 20 ms frame, whole-frame UDP loss never desynchronizes the decoder (verified <code>SNR = 23.21 / 23.14 dB</code> across 120 s Warzone).</p>
+          </article>
+        </div>
+
+        <!-- Static Memory Footprint + Pure C ABI Bridge -->
+        <div class="mem-abi-grid">
+          <div class="spec-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+              <h3 style="font-family:var(--font-serif); font-size:21px; margin:0;">Exact <code>sizeof</code> Footprint (Zero Data-Plane Heap)</h3>
+              <span class="badge badge-teal">static_assert verified</span>
+            </div>
+
+            <div class="mem-bar-row">
+              <div class="mem-bar-head"><span><strong>amn256::WirePacket</strong></span><span>72 B (2.7%)</span></div>
+              <div class="mem-bar-track"><div class="mem-bar-fill" style="width:4.5%"></div></div>
+              <div class="mem-bar-sub">24 B header + 32 B GF(2) branches + 16 B seal · alignof == 8</div>
+            </div>
+
+            <div class="mem-bar-row">
+              <div class="mem-bar-head"><span><strong>amn256::EpochState</strong></span><span>136 B (5.2%)</span></div>
+              <div class="mem-bar-track"><div class="mem-bar-fill teal" style="width:8%"></div></div>
+              <div class="mem-bar-sub">epoch_id (8 B) + ck[4] (32 B) + Q24 g[4], V[4], morph_u[4] (96 B)</div>
+            </div>
+
+            <div class="mem-bar-row">
+              <div class="mem-bar-head"><span><strong>amn256::Codec</strong> (Unidirectional)</span><span>1,240 B (47.3%)</span></div>
+              <div class="mem-bar-track"><div class="mem-bar-fill" style="width:47.3%"></div></div>
+              <div class="mem-bar-sub">cur + 7-slot prev_ring (8 epochs = 1,088 B) + 128-bit replay + spec_credit + Doubt Loop + ADPCM</div>
+            </div>
+
+            <div class="mem-bar-row">
+              <div class="mem-bar-head"><span><strong>amn256::Session</strong> (Full-Duplex)</span><span>2,624 B (100%)</span></div>
+              <div class="mem-bar-track"><div class="mem-bar-fill ink" style="width:100%"></div></div>
+              <div class="mem-bar-sub">Bidirectional tx + rx Codecs (2,480 B) + 3-way Handshake + peer regime sync (144 B)</div>
+            </div>
+          </div>
+
+          <div class="spec-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <h3 style="font-family:var(--font-serif); font-size:21px; margin:0; overflow-wrap:anywhere;">Pure C ABI Bridge (<code>amn256_c_bridge.cpp</code>)</h3>
+              <span class="badge badge-slate">10 extern "C" fns</span>
+            </div>
+            <p style="margin:0 0 10px; font-size:13px; color:var(--ink-secondary);">
+              Thread-safe FFI boundary wrapped in <code>amn256::LockedSession</code> (<code>std::mutex</code>) for C, Rust FFI, Swift, or Python <code>ctypes</code>:
+            </p>
+            <div class="c-abi-list">
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_derive_master(passphrase, len, out_master32)</div>
+              <div class="c-abi-fn"><span class="ret">void*</span> amn256_session_create(master32, role, nonce16)</div>
+              <div class="c-abi-fn"><span class="ret">void</span> amn256_session_destroy(handle)</div>
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_session_make_hello(handle, out56)</div>
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_session_on_hello(handle, in56, fresh16)</div>
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_session_is_ready(handle)</div>
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_session_encode_block(handle, in16, pkt_type, out72)</div>
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_session_decode_block(handle, in72, out16)</div>
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_session_encode_voice_20ms(handle, pcm160, out432)</div>
+              <div class="c-abi-fn"><span class="ret">int</span> amn256_session_decode_voice_20ms(handle, in432, pcm160)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 04: LIVE 120-SECOND WARZONE & Q24 TELEMETRY       -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="warzone">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">04</span> Empirical Telemetry Explorer</div>
+            <h2 class="section-title">120-Second Full-Duplex Warzone &amp; Q24 Attractor Trajectories</h2>
+            <p class="section-desc">
+              Plotted directly from the verified empirical CSV captures (<code>paper/data/warzone_ts.csv</code> — 240 samples across 72,000 live packets, and <code>paper/data/q24_traj.csv</code> — 65 epochs). Move your cursor across the oscilloscope to inspect exact state measurements.
+            </p>
+          </div>
+          <span class="badge badge-teal">Real Empirical CSV Data</span>
+        </div>
+
+        <div class="chart-shell">
+          <div class="chart-toolbar">
+            <div class="tab-group" role="tablist" aria-label="Telemetry dataset selector">
+              <button type="button" class="tab-btn active" id="tabWarzone" role="tab" aria-selected="true">Warzone 120s Full-Duplex (240 pts)</button>
+              <button type="button" class="tab-btn" id="tabQ24" role="tab" aria-selected="false">Q24 Attractor g[0..3] (Remark 8.1 · 64 ep)</button>
+            </div>
+
+            <div class="phase-pills" id="warzonePhasePills">
+              <button type="button" class="pill-btn active" data-phase="all">All 0–120 s</button>
+              <button type="button" class="pill-btn" data-phase="1">Phase 1: Normal (0–40 s)</button>
+              <button type="button" class="pill-btn" data-phase="2">Phase 2: 11,550 Attacks (40–80 s)</button>
+              <button type="button" class="pill-btn" data-phase="3">Phase 3: Recovery (80–120 s)</button>
+            </div>
+          </div>
+
+          <div class="chart-canvas-wrap">
+            <canvas id="telemetryCanvas" class="telemetry-canvas" aria-label="Interactive empirical telemetry chart"></canvas>
+          </div>
+
+          <div class="chart-readout" id="chartReadout">
+            <!-- Live hover telemetry readout -->
+          </div>
+
+          <div class="chart-legend-bar" id="chartLegendBar">
+            <!-- Populated dynamically per tab -->
+          </div>
+        </div>
+
+        <!-- Remark 8.1 transparency callout (always visible for honesty, highlighted when Q24 active) -->
+        <div class="audit-notice" style="margin-top:0; margin-bottom:22px; border-left-color:var(--cobalt); background:var(--cobalt-tint); border-color:var(--cobalt-border); color:var(--ink-secondary);">
+          <span class="audit-notice-tag" style="background:var(--cobalt);">Remark 8.1</span>
+          <div>
+            <strong style="color:var(--ink-primary);">Honest Empirical Finding on the Q24 Dynamical State:</strong>
+            As shown in the <strong>Q24 Attractor</strong> tab (real <code>q24_traj.csv</code>), the cubic bistable state <code>g[0..3]</code> exhibits an asymmetric negative drift and saturates near <code>-1.0</code> after ~40 epochs. Because epoch key evolution is driven independently by <code>ck' = SHA-256("AMNrchv1" || ck || ep+1 || dir)</code>, wire ciphertext entropy remains flat at <code>H = 7.99984 / 8.00000</code> throughout all 2,091 ratchets; symmetrical Q24 sign-balance is scheduled for v1.1.
+          </div>
+        </div>
+
+        <!-- Before-Fix vs Frozen v1.0 Evolution Table -->
+        <h3 style="font-family:var(--font-serif); font-size:22px; margin:0 0 12px;">Architectural Hardening Evolution (Before-Fix Audit vs Frozen v1.0)</h3>
+        <div class="table-wrap">
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>Subsystem / Stress Condition</th>
+                <th>Pre-Audit Baseline</th>
+                <th>Frozen v1.0 Result</th>
+                <th>Root Engineering Mechanism</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Phase-1 Multi-Epoch UDP Jitter</strong><br /><span style="font-size:12px;">12-frame (72-pkt) out-of-order delivery</span></td>
+                <td><span class="badge badge-crimson">1,290 drops</span></td>
+                <td><span class="badge badge-teal">0 drops</span> <span class="mono" style="font-size:12px;">(5,966/5,966 A→B · 5,975/5,975 B→A)</span></td>
+                <td>8-epoch receiver ring buffer (<code>EPOCH_CACHE = 8</code>) with <code>secure_wipe()</code> on eviction + 128-bit replay window.</td>
+              </tr>
+              <tr>
+                <td><strong>Mixed-Traffic CPU Amplification</strong><br /><span style="font-size:12px;">1,650 forged +128 epoch-jump packets during live voice</span></td>
+                <td><span class="badge badge-crimson">17.028 adv/forgery</span></td>
+                <td><span class="badge badge-teal">0.776 adv/forgery</span></td>
+                <td><code>spec_credit</code> refills <strong>exclusively on authenticated packets</strong> (<code>+1 / 16</code> accepted) and refunds only authenticated blackout jumps.</td>
+              </tr>
+              <tr>
+                <td><strong>Pure-Flood CPU Amplification (V11)</strong><br /><span style="font-size:12px;">Sustained unauthenticated epoch-jump flood</span></td>
+                <td><span class="badge badge-crimson">128 adv/pkt</span></td>
+                <td><span class="badge badge-teal">0.001–0.003 adv/pkt</span></td>
+                <td><code>SPEC_CREDIT_MAX = 144</code> budget with protected <code>SPEC_RESERVE = 16</code> floor preserving small blackout recovery.</td>
+              </tr>
+              <tr>
+                <td><strong>Bidirectional Doubt Loop Sync</strong><br /><span style="font-size:12px;">11,550 active Phase-2 attacks + 512-pkt calm recovery</span></td>
+                <td><span class="badge badge-amber">Manual escalation call</span></td>
+                <td><span class="badge badge-teal">32 → 8 → 32 synced</span> <span class="mono" style="font-size:12px;">(A:2091/2093 · B:2093/2091)</span></td>
+                <td>Auto-wired <code>escalate_if_needed()</code> on every reject; sealed <code>regime_flag</code> commands peer cadence hardening with zero state poisoning.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 05: DUAL-OS VERIFICATION & 11-VECTOR RED-TEAM     -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="verification">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">05</span> Dual-OS Experimental Verification</div>
+            <h2 class="section-title">macOS Clang &amp; Linux GCC 12.2 ASan/UBSan + 11-Vector Red-Team</h2>
+            <p class="section-desc">
+              Every suite compiled at <code>-O3 -Wall -Wextra -Werror</code> against the identical frozen header SHA-256 across two independent operating systems, toolchains, and sanitizer runtimes.
+            </p>
+          </div>
+          <a class="btn btn-outline btn-sm" href="./LINUX_GCC12_ASAN_VALIDATION_LOG.txt" target="_blank" rel="noopener noreferrer">Read Verbatim Linux Log ↗</a>
+        </div>
+
+        <!-- Dual-OS Matrix -->
+        <div class="table-wrap" style="margin-bottom:26px;">
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>Verification Suite</th>
+                <th>macOS (Apple Clang, <code>-O3</code> + UBSan)</th>
+                <th>Linux 6.12 x86_64 (<code>g++ 12.2.0</code>, <code>-O3</code> + ASan/UBSan)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono-cell"><strong>amn256_selftest</strong></td>
+                <td><span class="badge badge-teal">79 / 79 PASS</span> (KATs, ring buffer, handshake, LockedSession)</td>
+                <td><span class="badge badge-teal">79 / 79 PASS</span> (<code>-O3</code> &amp; <strong>ASan/UBSan</strong> · 0 leaks)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>amn256_verify_morphism</strong></td>
+                <td><span class="badge badge-teal">4 / 4 PASS</span> (<code>morph_u</code> 50.03%, 20k diff 0.0091, H=7.99984, χ²=227.8)</td>
+                <td><span class="badge badge-teal">4 / 4 PASS</span> (identical deterministic metrics)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>test_p2p_2phones_direct</strong></td>
+                <td><span class="badge badge-teal">6 / 6 PASS</span> (40/40 UTF-8, 0/2,000 forged, 366/366 voice exact)</td>
+                <td><span class="badge badge-teal">6 / 6 PASS</span> (UDP loopback bidirectional)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>test_voice_sdk</strong></td>
+                <td><span class="badge badge-teal">3 / 3 PASS</span> (5,215/5,215 frames, SNR 23.22 dB, 0.12 ms/frame)</td>
+                <td><span class="badge badge-teal">3 / 3 PASS</span> (104.3 s speech · 50% branch loss)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>amn256_telecom_redteam</strong></td>
+                <td><span class="badge badge-teal">17 / 17 PASS</span> (2,980/2,980 voice, 11 vectors 0 accepted, V11 0.003)</td>
+                <td><span class="badge badge-teal">17 / 17 PASS</span> (<code>-O3</code> &amp; <strong>ASan/UBSan</strong> · 0 UB)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>amn256_forensic_trace</strong></td>
+                <td><span class="badge badge-teal">7 / 7 PASS</span> (50% erasure + silent MitM healed, 0 header leaks)</td>
+                <td><span class="badge badge-teal">7 / 7 PASS</span> (0 cleartext RIFF/WAVE/ID3 leaks)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>amn256_warzone_duplex</strong></td>
+                <td><span class="badge badge-teal">10 / 10 PASS</span> (0 drops, 0/11,550 attacks, 1.63 s <code>-O3</code>, 0.62 s UBSan)</td>
+                <td><span class="badge badge-teal">10 / 10 PASS</span> (<strong>0.23 s</strong> <code>-O3</code> · <strong>0.76 s</strong> ASan/UBSan · 0 leaks)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>amn256_exhaustive_bench</strong></td>
+                <td><span class="badge badge-teal">5 / 5 PASS</span> (1 MB H=7.99979/8, χ²=312.3, ~4.4 MB/s P-core)</td>
+                <td><span class="badge badge-teal">5 / 5 PASS</span> (<strong>7.08 MB/s</strong> / 2.16 µs/pkt · <strong>4.3 MB/s</strong> 5.0 MB UDP)</td>
+              </tr>
+              <tr>
+                <td class="mono-cell"><strong>organs_historical (6)</strong></td>
+                <td><span class="badge badge-teal">6 / 6 PASS</span> on <code>sample_1kb.txt</code> (1,024 B)</td>
+                <td><span class="badge badge-teal">6 / 6 PASS</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Filterable 11-Vector Telecom Red-Team Battery -->
+        <div class="filter-bar">
+          <div>
+            <h3 style="font-family:var(--font-serif); font-size:22px; margin:0;">11-Vector Telecom Red-Team Battery &amp; Live Doubt Loop</h3>
+          </div>
+          <div class="filter-pills" id="redteamFilters" role="group" aria-label="Filter red-team vectors">
+            <button type="button" class="filter-pill active" data-filter="all">All (12)</button>
+            <button type="button" class="filter-pill" data-filter="tampering">Tampering</button>
+            <button type="button" class="filter-pill" data-filter="replay">Replay &amp; Reflection</button>
+            <button type="button" class="filter-pill" data-filter="amplification">Anti-Amplification</button>
+            <button type="button" class="filter-pill" data-filter="handshake">Handshake</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="spec-table" id="redteamTable">
+            <thead>
+              <tr>
+                <th style="width:70px;">ID</th>
+                <th>Attack Vector</th>
+                <th>Category</th>
+                <th>Trials / Load</th>
+                <th>Verified Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="redteamTbody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Statistical & Forensic Highlights Strip -->
+        <div class="stats-grid">
+          <div class="stat-tile">
+            <div class="num">7.99984 / 8</div>
+            <div class="lbl">Wire Ciphertext Entropy</div>
+            <div class="sub">χ² = 227.8 (Warzone) · 312.3 (1 MB zero)</div>
+          </div>
+          <div class="stat-tile">
+            <div class="num">49.86% / 50.03%</div>
+            <div class="lbl">Key &amp; <code>morph_u</code> Avalanche</div>
+            <div class="sub">20k differential bias: 0.0091 (&lt; noise floor)</div>
+          </div>
+          <div class="stat-tile">
+            <div class="num">312,562 / 312,562</div>
+            <div class="lbl">5.0 MB UDP 50% Loss Tunnel</div>
+            <div class="sub">Exact 5,000,984 B @ 4.3 MB/s · 9,767 ratchets</div>
+          </div>
+          <div class="stat-tile">
+            <div class="num">0 Leaks</div>
+            <div class="lbl">Forensic Header Cleartext Audit</div>
+            <div class="sub">0 RIFF / WAVE / ID3 signatures on wire</div>
+          </div>
+        </div>
+
+        <!-- Honest Historical 6-Organ Isolation Audit Accordion -->
+        <details class="spec-accordion">
+          <summary>
+            <span>Honest Historical 6-Organ Isolation Provenance Audit (<code>crypto_lab/organs_historical/</code>)</span>
+          </summary>
+          <div class="accordion-body">
+            <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-secondary);">
+              For full scientific transparency, the six exploratory floating-point signal-processing scripts that preceded AMN-256 are preserved unmodified and explicitly accounted for below. None of the floating-point scripts execute inside the frozen C++17 codec:
+            </p>
+            <div class="table-wrap">
+              <table class="spec-table">
+                <thead>
+                  <tr>
+                    <th>Historical Module</th>
+                    <th>Actual Implementation</th>
+                    <th>Status in Frozen AMN-256 v1.0</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono-cell"><strong>snn_bistable_geometric.cpp</strong></td>
+                    <td>Cubic bistable spiking neuron (<code>double</code>)</td>
+                    <td><span class="badge badge-teal">Adapted to Q24 Integer</span> inside <code>advance_epoch()</code> &amp; <code>field_with_epoch()</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell"><strong>port_topological.cpp</strong></td>
+                    <td>Scalar non-finite (<code>NaN</code> / <code>&gt;1e8</code>) gate (<code>double</code>)</td>
+                    <td><span class="badge badge-cobalt">Conceptual Inspiration</span> for receiver <code>valid_mask</code> input gating</td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell"><strong>sar.cpp</strong></td>
+                    <td>3-branch softmax competitive selector (<code>double</code>)</td>
+                    <td><span class="badge badge-cobalt">Conceptual Inspiration</span> for multi-branch selection logic</td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell"><strong>cusum_bilateral.cpp</strong></td>
+                    <td>Bilateral CUSUM drift detector producing 4D state (<code>double</code>)</td>
+                    <td><span class="badge badge-cobalt">Conceptual Inspiration</span> for discrete Doubt Loop &amp; <code>morph_u[4]</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell"><strong>tor.cpp</strong></td>
+                    <td>4-channel floating-point RLS predictor (<code>double</code>)</td>
+                    <td><span class="badge badge-amber">Replaced</span> by exact algebraic 4-branch GF(2)⁶⁴ + <code>rotl64(..., 17)</code> solver</td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell"><strong>trunk.cpp</strong></td>
+                    <td>Continuous floating-point multi-scale smoother (<code>double</code>)</td>
+                    <td><span class="badge badge-crimson">Discarded</span> (not bit-exact; incompatible with lossless decryption)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 06: MONOGRAPH FIGURES & EMPIRICAL GALLERY         -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="figures">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">06</span> 49-Page Monograph Visual Plates</div>
+            <h2 class="section-title">Monograph Figures &amp; Empirical Graphics Gallery</h2>
+            <p class="section-desc">
+              All nine 200-DPI technical figures rendered directly from the verified LaTeX monograph's data-driven vector pipeline (<code>paper/generate_figures.py</code>). Filter by topic or click any plate to inspect full resolution with keyboard navigation.
+            </p>
+          </div>
+          <a class="btn btn-outline btn-sm" href="https://github.com/selectess/AMN-256/releases/download/v1.0.0/AMN-256_Beyond_Static_Cryptography_v1.0.pdf" target="_blank" rel="noopener noreferrer">Open Full PDF (49 pp) ↗</a>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-pills" id="galleryFilters" role="group" aria-label="Filter monograph figures">
+            <button type="button" class="filter-pill active" data-gcat="all">All Plates (9)</button>
+            <button type="button" class="filter-pill" data-gcat="architecture">Architecture &amp; ABI (3)</button>
+            <button type="button" class="filter-pill" data-gcat="resilience">Self-Healing &amp; Telemetry (3)</button>
+            <button type="button" class="filter-pill" data-gcat="verification">Benchmarks &amp; Audit (3)</button>
+          </div>
+          <span class="mono" style="font-size:11.5px; color:var(--ink-muted);" id="galleryCountLabel">Showing 9 of 9 monograph figures</span>
+        </div>
+
+        <div class="gallery-grid" id="monographGallery">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 07: 2026 STATE-OF-THE-ART POSITIONING             -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="sota">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">07</span> Comparative Landscape</div>
+            <h2 class="section-title">2026 State-of-the-Art Cryptographic Positioning</h2>
+            <p class="section-desc">
+              AMN-256 does not compete with formally standardized ciphers or post-quantum ratchets on cryptanalytic pedigree; it explores a distinct architectural intersection — unifying intra-packet algebraic self-healing with attack-reactive epoch cadence inside a 72-byte wire frame.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>System / Standard</th>
+                <th>Primary Objective</th>
+                <th>Intra-Packet Self-Healing</th>
+                <th>Attack-Reactive Cadence</th>
+                <th>PQ Key Exchange / Audit</th>
+                <th style="min-width:155px;">Verified Reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>NIST SP 800-232 (Ascon)</strong><br /><span class="mono" style="font-size:11px;color:var(--ink-muted);">Aug 2025 Final</span></td>
+                <td>Standardized lightweight authenticated encryption &amp; hashing</td>
+                <td>No (single bit error rejects packet)</td>
+                <td>Static session key</td>
+                <td><span class="badge badge-teal">NIST Standardized</span></td>
+                <td><a href="https://csrc.nist.gov/pubs/sp/800/232/final" target="_blank" rel="noopener noreferrer">NIST SP 800-232 ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>Signal SPQR</strong><br /><span class="mono" style="font-size:11px;color:var(--ink-muted);">Oct 2025</span></td>
+                <td>Post-quantum erasure-coded ratchet (ML-KEM-768 + fountain codes)</td>
+                <td>Erasure coding for PQ handshake chunks</td>
+                <td>Continuous PCS ratchet</td>
+                <td><span class="badge badge-teal">PQ ML-KEM + Formal Proof</span></td>
+                <td><a href="https://signal.org/blog/spqr/" target="_blank" rel="noopener noreferrer">Signal SPQR ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>WireGuard PQC Draft</strong><br /><span class="mono" style="font-size:11px;color:var(--ink-muted);">draft-liu-iotops-pqc-wireguard-00</span></td>
+                <td>Post-quantum hybrid Noise handshake for WireGuard VPN</td>
+                <td>No (IP/UDP packet drop)</td>
+                <td>Fixed 120 s / 2⁶⁰ rekey</td>
+                <td><span class="badge badge-cobalt">Hybrid PQ KEM Draft</span></td>
+                <td><a href="https://datatracker.ietf.org/doc/draft-liu-iotops-pqc-wireguard/00" target="_blank" rel="noopener noreferrer">IETF Datatracker ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>QUIC-FEC</strong><br /><span class="mono" style="font-size:11px;color:var(--ink-muted);">Michel et al.</span></td>
+                <td>Cross-packet Reed-Solomon / RLC FEC inside QUIC</td>
+                <td>Inter-packet block FEC (multi-packet latency)</td>
+                <td>No tampering-driven rekey</td>
+                <td><span class="badge badge-teal">TLS 1.3 Transport</span></td>
+                <td><a href="https://arxiv.org/abs/1904.11326" target="_blank" rel="noopener noreferrer">arXiv ↗</a> · <a href="https://francoismichel.github.io/i-d-quic-fec/draft-michel-quic-fec.html" target="_blank" rel="noopener noreferrer">IETF Draft ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>BEC-Trap (2026)</strong><br /><span class="mono" style="font-size:11px;color:var(--ink-muted);">arXiv:2608.18403v1</span></td>
+                <td>Physical/channel erasure coding &amp; trapdoor resilience</td>
+                <td>Channel-level erasure tolerance</td>
+                <td>No session ratchet loop</td>
+                <td><span class="badge badge-slate">2026 Research Preprint</span></td>
+                <td><a href="https://arxiv.org/html/2608.18403v1" target="_blank" rel="noopener noreferrer">arXiv 2608.18403v1 ↗</a></td>
+              </tr>
+              <tr>
+                <td><strong>AQ-TESLA (2026)</strong><br /><span class="mono" style="font-size:11px;color:var(--ink-muted);">Applied Sciences 16(19)</span></td>
+                <td>Adaptive broadcast authentication over degraded links</td>
+                <td>Tolerance to packet loss</td>
+                <td>Adaptive disclosure delay</td>
+                <td><span class="badge badge-slate">2026 Peer-Reviewed</span></td>
+                <td><a href="https://www.mdpi.com/2076-3417/16/19/9562" target="_blank" rel="noopener noreferrer">MDPI 2076-3417 ↗</a></td>
+              </tr>
+              <tr style="background:var(--cobalt-tint);">
+                <td><strong>AMN-256 v1.0 (This Work)</strong><br /><span class="mono" style="font-size:11px;color:var(--cobalt);">Dec 2026 · 2,624 B RAM</span></td>
+                <td>Unified self-healing + attack-hardening wire codec</td>
+                <td><strong>Yes — 50% intra-packet GF(2)⁶⁴ (0 RTT)</strong></td>
+                <td><strong>Yes — Doubt Loop 32 → 8 → 32</strong></td>
+                <td><span class="badge badge-amber">Experimental · Unaudited</span></td>
+                <td><a href="https://github.com/selectess/AMN-256" target="_blank" rel="noopener noreferrer">GitHub v1.0 ↗</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 08: SECURITY BOUNDARIES, ELASTICITY & ROADMAP     -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="boundaries">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">08</span> Security Boundaries &amp; Engineering Roadmap</div>
+            <h2 class="section-title">Transparent Threat Model, Bandwidth Elasticity &amp; Staged Roadmap</h2>
+            <p class="section-desc">
+              Every security claim is explicitly bounded by what the frozen C++17 prototype proves today versus what requires v1.1 engineering hardening or v2.0 cryptographic upgrades.
+            </p>
+          </div>
+        </div>
+
+        <!-- Threat Model Coverage Table -->
+        <div class="table-wrap">
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>Threat / Adversary Capability</th>
+                <th>v1.0 Coverage Status</th>
+                <th>Technical Mechanism &amp; Honest Boundary</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Passive Wire Eavesdropper</strong></td>
+                <td><span class="badge badge-teal">Empirically Mitigated</span></td>
+                <td>12-round Feistel + per-epoch SHA-256 chain key; <code>H = 7.99984 / 8</code>, 0 header leaks. Formal security proof awaits external cryptanalysis.</td>
+              </tr>
+              <tr>
+                <td><strong>Active 1–2 Branch MitM / 50% Erasure</strong></td>
+                <td><span class="badge badge-teal">Self-Healed (Exact)</span></td>
+                <td>6-pair GF(2)⁶⁴ recovery + <code>T₁₇</code> single-cycle solver disambiguated by constant-time <code>seal128()</code>; 2,000/2,000 V2 healed with 0 wrong acceptances.</td>
+              </tr>
+              <tr>
+                <td><strong>Forgery, Replay &amp; Directional Reflection</strong></td>
+                <td><span class="badge badge-teal">Mitigated (0 Accepted)</span></td>
+                <td>128-bit seal binds <code>(session_tag, dir, pkt_type, regime_flag, seq_id, epoch_id, cL, cR)</code>; 128-bit sliding anti-replay window; 0/25,000+ accepted.</td>
+              </tr>
+              <tr>
+                <td><strong>CPU Epoch-Jump Amplification DoS</strong></td>
+                <td><span class="badge badge-teal">Mitigated</span></td>
+                <td>Authenticated-refill <code>spec_credit</code> (<code>MAX = 144</code>, <code>RESERVE = 16</code>) caps pure-flood cost at <code>0.001–0.003</code> and mixed traffic at <code>0.776</code> adv/forgery.</td>
+              </tr>
+              <tr>
+                <td><strong>Forward Secrecy (Endpoint Compromise)</strong></td>
+                <td><span class="badge badge-cobalt">Epoch-Granularity</span></td>
+                <td>Sender wipes previous <code>ck</code> in-place; receiver retains an 8-epoch sliding ring buffer (256 normal / 64 hardened pkts) with <code>secure_wipe()</code> on eviction.</td>
+              </tr>
+              <tr>
+                <td><strong>Offline Passphrase Guessing on Captured HELLO</strong></td>
+                <td><span class="badge badge-amber">Open — v2.0</span></td>
+                <td>PBKDF2 (200k iterations) slows brute force but cannot prevent offline dictionary attacks against weak passphrases. Requires <code>X25519 + ML-KEM-768</code> or SPAKE2+.</td>
+              </tr>
+              <tr>
+                <td><strong>Hardware Side Channels (Timing / Cache / Power)</strong></td>
+                <td><span class="badge badge-crimson">Out of Scope v1.0</span></td>
+                <td>Seal comparison is bitwise constant-time, but the 6-pair loop exits on first hit and <code>field_with_epoch()</code> uses data-dependent clamps/shifts.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Interactive Wire Overhead & Voice Bitrate Elasticity Calculator -->
+        <div class="calc-grid">
+          <div class="spec-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+              <h3 style="font-family:var(--font-serif); font-size:21px; margin:0;">Wire Overhead &amp; Elasticity Calculator</h3>
+              <span class="badge badge-cobalt" id="calcProfileTag">Frozen v1.0 Baseline</span>
+            </div>
+
+            <div class="calc-control-group">
+              <span class="calc-label">1. Plaintext Block Payload Size</span>
+              <div class="choice-row" id="calcBlockChoices">
+                <button type="button" class="choice-btn active" data-block="16"><strong>16 B</strong>v1.0 Frozen</button>
+                <button type="button" class="choice-btn" data-block="64"><strong>64 B</strong>v1.1 Profile</button>
+                <button type="button" class="choice-btn" data-block="128"><strong>128 B</strong>v1.1 Bulk</button>
+              </div>
+            </div>
+
+            <div class="calc-control-group">
+              <span class="calc-label">2. Doubt-Loop Branch Elasticity (GF(2) Redundancy)</span>
+              <div class="choice-row" id="calcBranchChoices">
+                <button type="button" class="choice-btn" data-branches="2"><strong>2 Branches</strong>Calm (0% FEC)</button>
+                <button type="button" class="choice-btn" data-branches="3"><strong>3 Branches</strong>Alert (33% FEC)</button>
+                <button type="button" class="choice-btn active" data-branches="4"><strong>4 Branches</strong>v1.0 (50% FEC)</button>
+              </div>
+            </div>
+
+            <div class="calc-control-group">
+              <span class="calc-label">3. 20 ms Voice Codec Profile</span>
+              <div class="choice-row" id="calcVoiceChoices">
+                <button type="button" class="choice-btn active" data-voice="adpcm"><strong>IMA-ADPCM</strong>32 kbps (v1.0)</button>
+                <button type="button" class="choice-btn" data-voice="opus"><strong>Opus 12k</strong>12 kbps (v1.1)</button>
+                <button type="button" class="choice-btn" data-voice="codec2"><strong>Codec2 2.4k</strong>2.4 kbps (v1.1)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="spec-card">
+            <div class="calc-readout-cards">
+              <div class="calc-metric">
+                <div class="m-lbl">Wire Frame Size</div>
+                <div class="m-val" id="calcWireBytes">72 B</div>
+                <div class="m-sub" id="calcWireBreakdown">24 hdr + 32 br + 16 seal</div>
+              </div>
+              <div class="calc-metric">
+                <div class="m-lbl">Expansion Ratio</div>
+                <div class="m-val" id="calcExpansion" style="color:var(--sig-teal);">4.50×</div>
+                <div class="m-sub" id="calcEfficiency">22.2% payload efficiency</div>
+              </div>
+              <div class="calc-metric">
+                <div class="m-lbl">Voice Wire Bitrate</div>
+                <div class="m-val" id="calcVoiceRate" style="color:var(--sig-amber);">172.8 kbps</div>
+                <div class="m-sub" id="calcVoiceFrames">6 pkts / 20 ms (432 B)</div>
+              </div>
+            </div>
+
+            <div style="font-family:var(--font-mono); font-size:11px; text-transform:uppercase; color:var(--ink-muted); margin-bottom:10px; letter-spacing:0.05em;">
+              Reference Comparison Across Profiles (Wire Expansion &amp; Voice Bitrate)
+            </div>
+            <div id="calcBars">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Staged Roadmap -->
+        <div class="roadmap-grid">
+          <div class="roadmap-col v10">
+            <span class="badge badge-teal">Frozen · Dec 2026</span>
+            <h3>v1.0 — Reference Lab</h3>
+            <ul>
+              <li>72-byte naturally aligned <code>WirePacket</code> ABI &amp; 2,624 B static <code>Session</code>.</li>
+              <li>2-of-4 GF(2)⁶⁴ + <code>T₁₇</code> self-healing &amp; 8-epoch ring buffer.</li>
+              <li>Wired Doubt Loop (<code>32 → 8 → 32</code>) &amp; authenticated-refill <code>spec_credit</code>.</li>
+              <li>Dual-OS macOS Clang + Linux GCC 12.2 ASan/UBSan verification (137/137 PASS).</li>
+            </ul>
+          </div>
+
+          <div class="roadmap-col v11">
+            <span class="badge badge-cobalt">Next · Engineering Hardening</span>
+            <h3>v1.1 — Efficiency &amp; Side-Channel</h3>
+            <ul>
+              <li>Branch-constant-time 6-pair recovery loop (evaluate all valid pairs without early exit).</li>
+              <li>Q24 bistable sign-balance fix eliminating Remark 8.1 negative-attractor drift.</li>
+              <li>Doubt-Loop <code>2 → 3 → 4</code> branch elasticity, 64 B / 128 B block profiles (down to <code>1.31×</code>), and Opus/Codec2 voice bindings.</li>
+              <li>Pluggable standard-primitive profile (e.g., Ascon / AES-CTR + HMAC) beneath the GF(2) self-healing wire layer.</li>
+            </ul>
+          </div>
+
+          <div class="roadmap-col v20">
+            <span class="badge badge-amber">Future · Production Cryptographic Track</span>
+            <h3>v2.0 — External Audit &amp; PQC</h3>
+            <ul>
+              <li>Independent third-party differential, linear, algebraic, and SAT/SMT cryptanalysis of <code>field_with_epoch()</code> and <code>seal128()</code>.</li>
+              <li>Ephemeral hybrid post-quantum key establishment (<code>X25519 + ML-KEM-768</code>) + SPAKE2+ password-authenticated bootstrap.</li>
+              <li>SPQR-style post-compromise security (PCS) ratchet integration &amp; stateless UDP NAT relay specification.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 09: REPRODUCTION, SHA-256 REGISTRY & CITATION     -->
+    <!-- ========================================================= -->
+    <section class="spec-section" id="reproduce">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker"><span class="section-num">09</span> Reproducibility &amp; Archival Provenance</div>
+            <h2 class="section-title">One-Command Verification, Frozen SHA-256 Registry &amp; Citation</h2>
+            <p class="section-desc">
+              Zero external packages required — only a C++17 compiler (<code>g++</code> or <code>clang++</code>) and POSIX shell. Every command verifies the frozen core SHA-256 before executing tests.
+            </p>
+          </div>
+        </div>
+
+        <!-- Tabbed CLI Block -->
+        <div class="code-well">
+          <div class="code-well-bar">
+            <div class="tab-group" id="cliTabs" role="tablist">
+              <button type="button" class="tab-btn active" data-cli="core">Core Verify (./verify.sh)</button>
+              <button type="button" class="tab-btn" data-cli="bench">Benchmarks (--bench)</button>
+              <button type="button" class="tab-btn" data-cli="full">Full Linux CI + ASan (--full)</button>
+            </div>
+            <button type="button" class="copy-btn dark" id="copyCliBtn">Copy Commands</button>
+          </div>
+          <pre id="cliPre"><code id="cliCode"></code></pre>
+        </div>
+
+        <!-- Frozen SHA-256 Registry Table -->
+        <h3 style="font-family:var(--font-serif); font-size:22px; margin:0 0 12px;">Frozen v1.0 SHA-256 Integrity Registry</h3>
+        <div class="table-wrap">
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>Repository File</th>
+                <th>SHA-256 Digest (Frozen v1.0.0)</th>
+                <th style="width:90px;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="shaRegistryBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- BibTeX + Archival Metadata Links -->
+        <div class="repro-bottom">
+          <div class="code-well" style="margin-bottom:0;">
+            <div class="code-well-bar">
+              <span class="mono" style="font-size:11.5px; color:var(--sig-cyan); font-weight:600;">BIBTEX CITATION · WAHBI (2026)</span>
+              <button type="button" class="copy-btn dark" id="copyBibBtn">Copy BibTeX</button>
+            </div>
+            <pre id="bibPre"><code>@techreport{wahbi2026amn256,
+  author      = {Mehdi Wahbi},
+  title       = {{AMN-256}: Beyond Static Cryptography --- Self-Healing, Attack-Hardening Resilient Wire Codec (v1.0)},
+  institution = {Independent Research, Casablanca, Morocco},
+  year        = {2026},
+  month       = dec,
+  version     = {1.0.0},
+  url         = {https://github.com/selectess/AMN-256},
+  note        = {ORCID: 0009-0007-0110-9437. Frozen core SHA-256: 42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d. Code: Apache-2.0; Monograph: CC-BY-4.0.}
+}</code></pre>
+          </div>
+
+          <div class="spec-card">
+            <h3 style="font-family:var(--font-serif); font-size:20px; margin:0 0 10px;">Repository Governance &amp; Artifacts</h3>
+            <div style="display:grid; gap:8px; font-size:13.5px;">
+              <a class="stamp-row" href="https://github.com/selectess/AMN-256/releases/download/v1.0.0/AMN-256_Beyond_Static_Cryptography_v1.0.pdf" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                <span><strong>49-Page Monograph PDF</strong> (613,749 B)</span>
+                <span class="badge badge-cobalt">Download ↗</span>
+              </a>
+              <a class="stamp-row" href="https://github.com/selectess/AMN-256/releases/download/v1.0.0/AMN-256_Public_Lab_v1.0_Release.zip" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                <span><strong>Release v1.0.0 ZIP</strong> (60 files · 1,094,813 B)</span>
+                <span class="badge badge-cobalt">Download ↗</span>
+              </a>
+              <a class="stamp-row" href="https://github.com/selectess/AMN-256/blob/main/CITATION.cff" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                <span><strong>CITATION.cff</strong> &amp; <strong>.zenodo.json</strong></span>
+                <span class="badge badge-slate">Metadata ↗</span>
+              </a>
+              <a class="stamp-row" href="https://github.com/selectess/AMN-256/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                <span><strong>SECURITY.md</strong> (Disclosure &amp; Threat Boundaries)</span>
+                <span class="badge badge-amber">Policy ↗</span>
+              </a>
+              <a class="stamp-row" href="https://github.com/selectess/AMN-256/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                <span><strong>LICENSE</strong> (Apache-2.0 Code / CC-BY-4.0 Docs)</span>
+                <span class="badge badge-teal">Open License ↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">AMN-256 · Adaptive Morphic Nucleus (v1.0.0)</div>
+          <div class="footer-meta">
+            Authored by <strong>Mehdi Wahbi</strong> · Independent Researcher · Casablanca, Morocco · ORCID <a href="https://orcid.org/0009-0007-0110-9437" target="_blank" rel="noopener noreferrer" style="color:#93C5FD;">0009-0007-0110-9437</a>.<br />
+            Code licensed under <strong>Apache-2.0</strong>; 49-page Technical Monograph &amp; documentation under <strong>CC-BY-4.0</strong>. Experimental research prototype — open for independent cryptanalysis.
+          </div>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/selectess/AMN-256" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+          <a href="https://github.com/selectess/AMN-256/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">Release v1.0.0</a>
+          <a href="https://github.com/selectess/AMN-256/actions/runs/47638051000" target="_blank" rel="noopener noreferrer">CI Run PASS</a>
+          <a href="./LINUX_GCC12_ASAN_VALIDATION_LOG.txt" target="_blank" rel="noopener noreferrer">Linux ASan Log</a>
+          <a href="https://github.com/selectess/AMN-256/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- UNIVERSAL LIGHTBOX MODAL (HERO, ARCHITECTURE SVG & 9 MONOGRAPH PLATES) -->
+  <div class="lightbox" id="archLightbox" role="dialog" aria-modal="true" aria-label="Full resolution figure viewer">
+    <div class="lightbox-inner">
+      <div class="lightbox-head">
+        <div class="lightbox-title" id="lightboxTitle">Figure Viewer</div>
+        <div class="lightbox-actions">
+          <button type="button" class="copy-btn dark" id="lbPrevBtn">← Prev</button>
+          <button type="button" class="copy-btn dark" id="lbNextBtn">Next →</button>
+          <button type="button" class="btn btn-outline btn-sm" id="closeLightboxBtn">Close [ESC]</button>
+        </div>
+      </div>
+      <div class="lightbox-stage" id="lightboxStage">
+        <img id="lightboxImg" src="./amn256_architecture.svg" alt="Full resolution figure" />
+      </div>
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* ============================================================
+       1. EMPIRICAL CSV DATASETS (EMBEDDED VERBATIM FROM paper/data/)
+       ============================================================ */
+    // [sec, phase, a_epoch_sz, b_under_atk, b_doubt_score, a_ratchets, b_spec_credit, atk_burst]
+    const WZ_DATA = [[0.0,1,32,0,0,0,144,0],[0.5,1,32,0,0,4,144,0],[1.0,1,32,0,0,9,144,0],[1.5,1,32,0,0,14,144,0],[2.0,1,32,0,0,18,144,0],[2.5,1,32,0,0,23,144,0],[3.0,1,32,0,0,28,144,0],[3.5,1,32,0,0,32,144,0],[4.0,1,32,0,0,37,144,0],[4.5,1,32,0,0,42,144,0],[5.0,1,32,0,0,47,144,0],[5.5,1,32,0,0,51,144,0],[6.0,1,32,0,0,56,144,0],[6.5,1,32,0,0,61,144,0],[7.0,1,32,0,0,65,144,0],[7.5,1,32,0,0,70,144,0],[8.0,1,32,0,0,75,144,0],[8.5,1,32,0,0,79,144,0],[9.0,1,32,0,0,84,144,0],[9.5,1,32,0,0,89,144,0],[10.0,1,32,0,0,93,144,0],[10.5,1,32,0,0,98,144,0],[11.0,1,32,0,0,103,144,0],[11.5,1,32,0,0,107,144,0],[12.0,1,32,0,0,112,144,0],[12.5,1,32,0,0,117,144,0],[13.0,1,32,0,0,122,144,0],[13.5,1,32,0,0,126,144,0],[14.0,1,32,0,0,131,144,0],[14.5,1,32,0,0,136,144,0],[15.0,1,32,0,0,140,144,0],[15.5,1,32,0,0,145,144,0],[16.0,1,32,0,0,150,144,0],[16.5,1,32,0,0,154,144,0],[17.0,1,32,0,0,159,144,0],[17.5,1,32,0,0,164,144,0],[18.0,1,32,0,0,168,144,0],[18.5,1,32,0,0,173,144,0],[19.0,1,32,0,0,178,144,0],[19.5,1,32,0,0,182,144,0],[20.0,1,32,0,0,187,144,0],[20.5,1,32,0,0,192,144,0],[21.0,1,32,0,0,197,144,0],[21.5,1,32,0,0,201,144,0],[22.0,1,32,0,0,206,144,0],[22.5,1,32,0,0,211,144,0],[23.0,1,32,0,0,215,144,0],[23.5,1,32,0,0,220,144,0],[24.0,1,32,0,0,225,144,0],[24.5,1,32,0,0,229,144,0],[25.0,1,32,0,0,234,144,0],[25.5,1,32,0,0,239,144,0],[26.0,1,32,0,0,243,144,0],[26.5,1,32,0,0,248,144,0],[27.0,1,32,0,0,253,144,0],[27.5,1,32,0,0,257,144,0],[28.0,1,32,0,0,262,144,0],[28.5,1,32,0,0,267,144,0],[29.0,1,32,0,0,272,144,0],[29.5,1,32,0,0,276,144,0],[30.0,1,32,0,0,281,144,0],[30.5,1,32,0,0,286,144,0],[31.0,1,32,0,0,290,144,0],[31.5,1,32,0,0,295,144,0],[32.0,1,32,0,0,300,144,0],[32.5,1,32,0,0,304,144,0],[33.0,1,32,0,0,309,144,0],[33.5,1,32,0,0,314,144,0],[34.0,1,32,0,0,318,144,0],[34.5,1,32,0,0,323,144,0],[35.0,1,32,0,0,328,144,0],[35.5,1,32,0,0,332,144,0],[36.0,1,32,0,0,337,144,0],[36.5,1,32,0,0,342,144,0],[37.0,1,32,0,0,347,144,0],[37.5,1,32,0,0,351,144,0],[38.0,1,32,0,0,356,144,0],[38.5,1,32,0,0,361,144,0],[39.0,1,32,0,0,365,144,0],[39.5,1,32,0,0,370,144,0],[40.0,2,32,1,35,375,17,35],[40.5,2,8,1,5,393,26,0],[41.0,2,8,1,35,412,36,35],[41.5,2,8,1,5,431,45,0],[42.0,2,8,1,35,450,54,35],[42.5,2,8,1,5,468,64,0],[43.0,2,8,1,35,487,73,35],[43.5,2,8,1,5,506,83,0],[44.0,2,8,1,35,525,92,35],[44.5,2,8,1,5,543,101,0],[45.0,2,8,1,35,562,111,35],[45.5,2,8,1,5,581,120,0],[46.0,2,8,1,35,600,129,35],[46.5,2,8,1,5,618,139,0],[47.0,2,8,1,35,637,21,35],[47.5,2,8,1,5,656,31,0],[48.0,2,8,1,35,675,40,35],[48.5,2,8,1,5,693,49,0],[49.0,2,8,1,35,712,59,35],[49.5,2,8,1,5,731,68,0],[50.0,2,8,1,35,750,77,35],[50.5,2,8,1,5,768,87,0],[51.0,2,8,1,35,787,96,35],[51.5,2,8,1,5,806,106,0],[52.0,2,8,1,35,825,115,35],[52.5,2,8,1,5,843,124,0],[53.0,2,8,1,35,862,134,35],[53.5,2,8,1,5,881,143,0],[54.0,2,8,1,35,900,24,35],[54.5,2,8,1,5,918,34,0],[55.0,2,8,1,35,937,43,35],[55.5,2,8,1,5,956,53,0],[56.0,2,8,1,35,975,62,35],[56.5,2,8,1,5,993,71,0],[57.0,2,8,1,35,1012,81,35],[57.5,2,8,1,5,1031,90,0],[58.0,2,8,1,35,1050,99,35],[58.5,2,8,1,5,1068,109,0],[59.0,2,8,1,35,1087,118,35],[59.5,2,8,1,5,1106,128,0],[60.0,2,8,1,35,1125,137,35],[60.5,2,8,1,5,1143,19,0],[61.0,2,8,1,35,1162,29,35],[61.5,2,8,1,5,1181,38,0],[62.0,2,8,1,35,1200,47,35],[62.5,2,8,1,5,1218,57,0],[63.0,2,8,1,35,1237,66,35],[63.5,2,8,1,5,1256,76,0],[64.0,2,8,1,35,1275,85,35],[64.5,2,8,1,5,1293,94,0],[65.0,2,8,1,35,1312,104,35],[65.5,2,8,1,5,1331,113,0],[66.0,2,8,1,35,1350,122,35],[66.5,2,8,1,5,1368,132,0],[67.0,2,8,1,35,1387,141,35],[67.5,2,8,1,5,1406,23,0],[68.0,2,8,1,35,1425,32,35],[68.5,2,8,1,5,1443,41,0],[69.0,2,8,1,35,1462,51,35],[69.5,2,8,1,5,1481,60,0],[70.0,2,8,1,35,1500,69,35],[70.5,2,8,1,5,1518,79,0],[71.0,2,8,1,35,1537,88,35],[71.5,2,8,1,5,1556,98,0],[72.0,2,8,1,35,1575,107,35],[72.5,2,8,1,5,1593,116,0],[73.0,2,8,1,0,1612,126,0],[73.5,2,8,1,0,1631,135,0],[74.0,2,8,1,0,1650,144,0],[74.5,2,8,1,0,1668,144,0],[75.0,2,32,0,0,1674,144,0],[75.5,2,32,0,0,1679,144,0],[76.0,2,32,0,0,1683,144,0],[76.5,2,32,0,0,1688,144,0],[77.0,2,32,0,0,1693,144,0],[77.5,2,32,0,0,1697,144,0],[78.0,2,32,0,0,1702,144,0],[78.5,2,32,0,0,1707,144,0],[79.0,2,32,0,0,1711,144,0],[79.5,2,32,0,0,1716,144,0],[80.0,3,32,0,0,1721,144,0],[80.5,3,32,0,0,1725,144,0],[81.0,3,32,0,0,1730,144,0],[81.5,3,32,0,0,1735,144,0],[82.0,3,32,0,0,1740,144,0],[82.5,3,32,0,0,1744,144,0],[83.0,3,32,0,0,1749,144,0],[83.5,3,32,0,0,1754,144,0],[84.0,3,32,0,0,1758,144,0],[84.5,3,32,0,0,1763,144,0],[85.0,3,32,0,0,1768,144,0],[85.5,3,32,0,0,1772,144,0],[86.0,3,32,0,0,1777,144,0],[86.5,3,32,0,0,1782,144,0],[87.0,3,32,0,0,1786,144,0],[87.5,3,32,0,0,1791,144,0],[88.0,3,32,0,0,1796,144,0],[88.5,3,32,0,0,1800,144,0],[89.0,3,32,0,0,1805,144,0],[89.5,3,32,0,0,1810,144,0],[90.0,3,32,0,0,1815,144,0],[90.5,3,32,0,0,1819,144,0],[91.0,3,32,0,0,1824,144,0],[91.5,3,32,0,0,1829,144,0],[92.0,3,32,0,0,1833,144,0],[92.5,3,32,0,0,1838,144,0],[93.0,3,32,0,0,1843,144,0],[93.5,3,32,0,0,1847,144,0],[94.0,3,32,0,0,1852,144,0],[94.5,3,32,0,0,1857,144,0],[95.0,3,32,0,0,1861,144,0],[95.5,3,32,0,0,1866,144,0],[96.0,3,32,0,0,1871,144,0],[96.5,3,32,0,0,1875,144,0],[97.0,3,32,0,0,1880,144,0],[97.5,3,32,0,0,1885,144,0],[98.0,3,32,0,0,1890,144,0],[98.5,3,32,0,0,1894,144,0],[99.0,3,32,0,0,1899,144,0],[99.5,3,32,0,0,1904,144,0],[100.0,3,32,0,0,1908,144,0],[100.5,3,32,0,0,1913,144,0],[101.0,3,32,0,0,1918,144,0],[101.5,3,32,0,0,1922,144,0],[102.0,3,32,0,0,1927,144,0],[102.5,3,32,0,0,1932,144,0],[103.0,3,32,0,0,1936,144,0],[103.5,3,32,0,0,1941,144,0],[104.0,3,32,0,0,1946,144,0],[104.5,3,32,0,0,1950,144,0],[105.0,3,32,0,0,1955,144,0],[105.5,3,32,0,0,1960,144,0],[106.0,3,32,0,0,1965,144,0],[106.5,3,32,0,0,1969,144,0],[107.0,3,32,0,0,1974,144,0],[107.5,3,32,0,0,1979,144,0],[108.0,3,32,0,0,1983,144,0],[108.5,3,32,0,0,1988,144,0],[109.0,3,32,0,0,1993,144,0],[109.5,3,32,0,0,1997,144,0],[110.0,3,32,0,0,2002,144,0],[110.5,3,32,0,0,2007,144,0],[111.0,3,32,0,0,2011,144,0],[111.5,3,32,0,0,2016,144,0],[112.0,3,32,0,0,2021,144,0],[112.5,3,32,0,0,2025,144,0],[113.0,3,32,0,0,2030,144,0],[113.5,3,32,0,0,2035,144,0],[114.0,3,32,0,0,2040,144,0],[114.5,3,32,0,0,2044,144,0],[115.0,3,32,0,0,2049,144,0],[115.5,3,32,0,0,2054,144,0],[116.0,3,32,0,0,2058,144,0],[116.5,3,32,0,0,2063,144,0],[117.0,3,32,0,0,2068,144,0],[117.5,3,32,0,0,2072,144,0],[118.0,3,32,0,0,2077,144,0],[118.5,3,32,0,0,2082,144,0],[119.0,3,32,0,0,2086,144,0],[119.5,3,32,0,0,2091,144,0]];
+
+    // [ep, g0, g1, g2, g3, V0, V1]
+    const Q24_DATA = [[0,0.8274,0.3269,0.2703,0.5756,0.2407,0.9828],[1,0.7458,0.4055,0.2222,0.5252,0.256,0.1571],[2,0.6781,0.36,0.1722,0.4775,0.5242,0.2498],[3,0.619,0.3142,0.2448,0.4312,0.7516,0.3605],[4,0.5655,0.2674,0.1958,0.3856,0.8884,0.5883],[5,0.6408,0.2192,0.1446,0.3401,0.2547,0.6526],[6,0.5854,0.1691,0.0907,0.2939,0.3005,0.975],[7,0.5344,0.2416,0.0338,0.2466,0.2872,0.2903],[8,0.4863,0.1924,0.0984,0.1976,0.5013,0.7338],[9,0.4398,0.1411,0.042,0.1465,0.6523,0.8686],[10,0.3941,0.087,-0.0179,0.2178,0.5988,0.953],[11,0.3486,0.0299,-0.0815,0.1676,0.5351,0.8947],[12,0.3026,0.0943,-0.0241,0.115,0.5742,0.0314],[13,0.2556,0.0375,-0.0881,0.0595,0.8173,0.2368],[14,0.3319,-0.0226,-0.156,0.0007,0.138,0.4579],[15,0.2856,-0.0865,-0.1028,-0.0618,0.5978,0.6535],[16,0.2381,-0.1544,-0.1715,-0.1281,0.782,0.8676],[17,0.1888,-0.2261,-0.2441,-0.1984,0.9905,0.8135],[18,0.1372,-0.1762,-0.3201,-0.2723,0.9134,0.0193],[19,0.083,-0.2491,-0.3985,-0.2243,0.907,0.2902],[20,0.1506,-0.3252,-0.478,-0.2994,0.0266,0.5274],[21,0.0971,-0.4037,-0.5567,-0.3772,0.3994,0.5337],[22,0.0405,-0.4832,-0.6324,-0.4566,0.727,0.8536],[23,-0.0195,-0.4368,-0.7028,-0.5357,0.7328,0.1048],[24,0.0418,-0.5162,-0.7659,-0.4875,0.0725,0.2289],[25,-0.0181,-0.5938,-0.6951,-0.566,0.1289,0.3503],[26,-0.0817,-0.6672,-0.759,-0.6412,0.1513,0.4307],[27,-0.1492,-0.7343,-0.8143,-0.7108,0.3175,0.7771],[28,-0.2207,-0.6682,-0.8602,-0.7729,0.4417,0.1349],[29,-0.2956,-0.7352,-0.7719,-0.701,0.7363,0.3275],[30,-0.3733,-0.794,-0.8252,-0.7642,0.8984,0.6011],[31,-0.4527,-0.8435,-0.744,-0.8187,0.8623,0.5868],[32,-0.4069,-0.8837,-0.8015,-0.8638,0.0866,0.7591],[33,-0.4864,-0.9152,-0.8498,-0.8997,0.5088,0.8439],[34,-0.5649,-0.8141,-0.8887,-0.9274,0.709,0.1853],[35,-0.6402,-0.86,-0.919,-0.8232,0.8397,0.5842],[36,-0.5849,-0.8967,-0.9419,-0.8674,0.1122,0.7225],[37,-0.6589,-0.9252,-0.9588,-0.9025,0.1209,0.6963],[38,-0.7269,-0.9465,-0.8461,-0.8045,0.1927,0.903],[39,-0.7868,-0.9622,-0.8857,-0.8522,0.401,0.8953],[40,-0.8376,-0.8485,-0.9167,-0.8906,0.378,0.0044],[41,-0.879,-0.8876,-0.9402,-0.9205,0.4087,0.0868],[42,-0.9115,-0.9182,-0.9576,-0.943,0.7603,0.492],[43,-0.8113,-0.9413,-0.9702,-0.9596,0.0861,0.8488],[44,-0.8578,-0.8334,-0.9792,-0.8466,0.5065,0.2297],[45,-0.895,-0.8756,-0.8605,-0.8862,0.8603,0.4383],[46,-0.9238,-0.9089,-0.8971,-0.9171,0.9711,0.5746],[47,-0.8205,-0.9344,-0.9255,-0.9405,0.1261,0.6794],[48,-0.8652,-0.9533,-0.8217,-0.9578,0.4173,0.8436],[49,-0.9008,-0.8421,-0.8662,-0.9703,0.7152,0.0118],[50,-0.8033,-0.8826,-0.9016,-0.9793,0.071,0.2638],[51,-0.8512,-0.9143,-0.9289,-0.8606,0.5447,0.2977],[52,-0.8898,-0.9384,-0.9492,-0.8972,0.8036,0.5158],[53,-0.9198,-0.9563,-0.9641,-0.9255,0.7084,0.458],[54,-0.9426,-0.9692,-0.9749,-0.9468,0.9237,0.4322],[55,-0.8343,-0.9785,-0.9825,-0.8373,0.1482,0.6929],[56,-0.8763,-0.86,-0.9878,-0.8788,0.3904,0.0751],[57,-0.9095,-0.8968,-0.8666,-0.9114,0.469,0.439],[58,-0.9348,-0.9252,-0.9019,-0.9362,0.7914,0.6671],[59,-0.9536,-0.8215,-0.9291,-0.9547,0.6968,0.0664],[60,-0.9673,-0.8661,-0.9494,-0.9681,0.6966,0.4208],[61,-0.9771,-0.9015,-0.8393,-0.9777,0.6365,0.3707],[62,-0.9841,-0.9287,-0.8803,-0.8595,0.5991,0.5879],[63,-0.989,-0.9492,-0.9126,-0.8963,0.5947,0.9539],[64,-0.9924,-0.9641,-0.8121,-0.9248,0.7914,0.9085]];
+
+    /* ============================================================
+       2. REAL 64-BIT BIGINT PORT OF AMN-256 CORE (amn256_sdk.hpp)
+       ============================================================ */
+    const MASK64 = 0xFFFFFFFFFFFFFFFFn;
+    const ONE = 1n << 24n;
+    const u64 = (x) => x & MASK64;
+    const rotl64 = (x, k) => {
+      const s = BigInt(k & 63);
+      if (s === 0n) return x & MASK64;
+      return (((x & MASK64) << s) | ((x & MASK64) >> (64n - s))) & MASK64;
+    };
+    const absBig = (x) => (x < 0n ? -x : x);
+    const clampBig = (x, lo, hi) => (x < lo ? lo : (x > hi ? hi : x));
+    const hex64 = (x) => '0x' + u64(x).toString(16).padStart(16, '0');
+    const hex32 = (x) => '0x' + (BigInt(x) & 0xFFFFFFFFn).toString(16).padStart(8, '0');
+    const hex8  = (x) => '0x' + (x & 0xFF).toString(16).padStart(2, '0');
+
+    // Deterministic demo epoch-0 state (matches Codec::init seeding rules)
+    function makeDemoEpochState() {
+      const ck = [
+        0x42e542c1cf4d0da6n,
+        0xe34a51fd745f6232n,
+        0x3cd976d6cb4690fan,
+        0x5f5fa178cf80388dn
+      ];
+      const g = [0n, 0n, 0n, 0n];
+      const V = [0n, 0n, 0n, 0n];
+      const morph_u = [0n, 0n, 0n, 0n];
+      for (let m = 0; m < 4; m++) {
+        let seed = rotl64(ck[m] ^ u64(0x9e3779b97f4a7c15n * BigInt(m + 1)), 13 * (m + 1));
+        seed = u64(seed * 0xbf58476d1ce4e5b9n);
+        seed = u64(seed ^ (seed >> 29n));
+        g[m] = (seed & 0x1FFFFFFn) - ONE;
+        V[m] = (seed >> 25n) & 0xFFFFFFn;
+        morph_u[m] = u64(seed ^ rotl64(ck[(m + 2) & 3], 19 + 7 * m));
+      }
+      return { epoch_id: 0n, ck, g, V, morph_u };
+    }
+
+    function fieldWithEpoch(st, dir, R, domain_r, seq) {
+      const dtag = u64((BigInt(dir) << 56n) ^ u64(BigInt(domain_r) * 0xbf58476d1ce4e5b9n));
+      const s0 = u64(R ^ st.ck[0] ^ st.morph_u[0] ^ u64(seq * 0x9e3779b97f4a7c15n) ^ dtag);
+      const s1 = u64(rotl64(R, 19) ^ st.ck[1] ^ st.morph_u[1] ^ rotl64(seq, 23) ^ u64(dtag * 0x94d049bb133111ebn));
+      const s2 = u64(rotl64(R, 37) ^ st.ck[2] ^ st.morph_u[2] ^ u64(seq * 0xd6e8feb86659fd93n) ^ rotl64(st.ck[0], 31));
+      const s3 = u64(rotl64(R, 53) ^ st.ck[3] ^ st.morph_u[3] ^ rotl64(seq, 41) ^ rotl64(st.ck[1], 47));
+
+      const state = [s0, s1, s2, s3];
+      const lg = [st.g[0], st.g[1], st.g[2], st.g[3]];
+      const lV = [st.V[0], st.V[1], st.V[2], st.V[3]];
+
+      let acc = u64(s0 ^ rotl64(s1, 11) ^ rotl64(s2, 29) ^ rotl64(s3, 47));
+      for (let sweep = 0; sweep < 2; sweep++) {
+        for (let m = 0; m < 4; m++) {
+          const lane = (acc >> BigInt(m * 16)) & 0xFFFFn;
+          const sh = BigInt((sweep * 17 + m * 13) & 31);
+          const mul = u64(lane * ((st.ck[m] >> sh) | 1n));
+          const score = u64(mul ^ state[m] ^ st.morph_u[(m + sweep) & 3]);
+          const z_q = (score & 0xFFFFFFn) - (ONE >> 1n);
+          lV[m] = (lV[m] * 7n) / 8n + absBig(z_q);
+          let sp = 0;
+          if (lV[m] >= ONE) { lV[m] -= ONE; sp = 1; }
+          else if (lV[m] < (ONE >> 2n)) { lV[m] = 0n; sp = -1; }
+          const g2 = (lg[m] * lg[m]) >> 24n;
+          const dg = (((lg[m] * (ONE - g2)) >> 24n) >> 3n) + ((((sp >= 0) ? ONE : -ONE) - lg[m]) >> 4n);
+          lg[m] = clampBig(lg[m] + dg, -ONE, ONE);
+          const mix = u64((u64(lg[m] + ONE) ^ rotl64(score, 17 + 7 * m)) * 0x94d049bb133111ebn);
+          state[m] = rotl64(u64(state[m] ^ mix), 21 + 3 * m);
+          acc = u64(acc ^ rotl64(u64(mix ^ state[(m + 2) & 3]), 23 + 5 * m));
+        }
+      }
+      acc = u64((acc ^ (acc >> 30n)) * 0xbf58476d1ce4e5b9n);
+      acc = u64((acc ^ (acc >> 27n)) * 0x94d049bb133111ebn);
+      acc = u64(acc ^ (acc >> 31n));
+      return acc;
+    }
+
+    function enc128(st, dir, L, R, seq) {
+      let l = u64(L), r = u64(R);
+      for (let rd = 0; rd < 12; rd++) {
+        const nL = r;
+        const nR = u64(l ^ fieldWithEpoch(st, dir, r, rd, seq));
+        l = nL; r = nR;
+      }
+      return [l, r];
+    }
+
+    function dec128(st, dir, L, R, seq) {
+      let l = u64(L), r = u64(R);
+      for (let rd = 11; rd >= 0; rd--) {
+        const pR = l;
+        const pL = u64(r ^ fieldWithEpoch(st, dir, l, rd, seq));
+        l = pL; r = pR;
+      }
+      return [l, r];
+    }
+
+    function seal128(st, dir, cL, cR, seq, tag, pktType, regime) {
+      const hdr = BigInt(tag >>> 0) | (BigInt(regime & 0xFF) << 32n) | (BigInt(dir & 0xFF) << 40n) | (BigInt(pktType & 0xFF) << 48n);
+      let t = u64((hdr ^ rotl64(st.epoch_id, 32)) * 0x517cc1b727220a95n);
+      t = u64(t ^ (t >> 29n));
+      const h0 = u64(fieldWithEpoch(st, dir, u64(cL ^ t), 200, seq) ^ rotl64(fieldWithEpoch(st, dir, u64(cR ^ rotl64(t, 13)), 201, seq), 19));
+      const h1 = u64(fieldWithEpoch(st, dir, u64(cR ^ h0), 202, seq) ^ rotl64(fieldWithEpoch(st, dir, u64(cL ^ rotl64(h0, 29)), 203, seq), 37));
+      return [h0, h1];
+    }
+
+    function strToBytes16(str) {
+      const out = new Uint8Array(16);
+      for (let i = 0; i < 16; i++) {
+        out[i] = i < str.length ? (str.charCodeAt(i) & 0xFF) : 0x20;
+      }
+      return out;
+    }
+    function bytesToU64LE(bytes, off) {
+      let v = 0n;
+      for (let i = 0; i < 8; i++) v |= BigInt(bytes[off + i]) << BigInt(8 * i);
+      return v;
+    }
+    function u64LEToBytes(val) {
+      const out = new Uint8Array(8);
+      for (let i = 0; i < 8; i++) out[i] = Number((val >> BigInt(8 * i)) & 0xFFn);
+      return out;
+    }
+    function bytesToHex(arr) {
+      return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join(' ');
+    }
+    function bytesToPrintable(arr) {
+      return Array.from(arr).map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '·').join('');
+    }
+
+    /* ============================================================
+       3. SIMULATOR STATE & ABI INSPECTOR
+       ============================================================ */
+    const simState = {
+      epoch: makeDemoEpochState(),
+      session_tag: 0xA7E29C41,
+      dir: 0,
+      pkt_type: 1,
+      regime_flag: 0,
+      seq_id: 0n,
+      branchModes: ['ok', 'ok', 'ok', 'ok'], // 'ok' | 'erased' | 'mitm'
+      tamperTag: false,
+      tamperRegime: false,
+      selectedAbi: 'valid_mask',
+      lastPkt: null
+    };
+
+    const ABI_FIELDS = [
+      { id: 'session_tag', off: '0..3',   bytes: 4, type: 'uint32_t', seal: 'SEALED',   cls: 'f-hdr',      role: 'Public 32-bit per-session routing tag derived from the 3-way HELLO handshake. Authenticated by seal128(); any bit flip causes immediate rejection.' },
+      { id: 'dir',         off: '4',      bytes: 1, type: 'uint8_t',  seal: 'SEALED',   cls: 'f-hdr',      role: 'Stream direction bit (0 = A→B, 1 = B→A). Authenticated by seal128() to defeat V6 directional reflection attacks.' },
+      { id: 'pkt_type',    off: '5',      bytes: 1, type: 'uint8_t',  seal: 'SEALED',   cls: 'f-hdr',      role: 'Payload discriminator (1 = CHAT, 2 = VOICE, 3 = SMS). Naturally aligned at offset 5 and authenticated by seal128().' },
+      { id: 'valid_mask',  off: '6',      bytes: 1, type: 'uint8_t',  seal: 'INTENTIONALLY UNSEALED', cls: 'f-unsealed', role: '4-bit erasure bitmap (bits 0..3). Deliberately EXCLUDED from seal128() so relays or links can mark erased branches without breaking authentication.' },
+      { id: 'regime_flag', off: '7',      bytes: 1, type: 'uint8_t',  seal: 'SEALED',   cls: 'f-hdr',      role: 'Doubt-Loop feedback bit (0 = normal 32 pkts/ep, 1 = hardened 8 pkts/ep). Authenticated so attackers cannot spoof cadence hardening.' },
+      { id: 'seq_id',      off: '8..15',  bytes: 8, type: 'uint64_t', seal: 'SEALED',   cls: 'f-hdr',      role: 'Per-direction monotonic 64-bit sequence number. Naturally 8-byte aligned; serves as Feistel tweak and 128-bit sliding anti-replay index.' },
+      { id: 'epoch_id',    off: '16..23', bytes: 8, type: 'uint64_t', seal: 'SEALED',   cls: 'f-hdr',      role: 'Causal forward-secret epoch counter. Selects the active slot inside the 8-epoch receiver ring buffer (EPOCH_CACHE = 8).' },
+      { id: 'branch0',     off: '24..31', bytes: 8, type: 'uint64_t', seal: 'GF(2) B0', cls: 'f-branch',   role: 'Branch B0 = cL (left 64-bit Feistel ciphertext half). Survives alongside any 1 other branch.' },
+      { id: 'branch1',     off: '32..39', bytes: 8, type: 'uint64_t', seal: 'GF(2) B1', cls: 'f-branch',   role: 'Branch B1 = cR (right 64-bit Feistel ciphertext half). Survives alongside any 1 other branch.' },
+      { id: 'branch2',     off: '40..47', bytes: 8, type: 'uint64_t', seal: 'GF(2) B2', cls: 'f-branch',   role: 'Parity Branch B2 = cL ⊕ cR ⊕ m2 (domain 101). Enables direct XOR recovery with B0 or B1, and T₁₇ cycle solve with B3.' },
+      { id: 'branch3',     off: '48..55', bytes: 8, type: 'uint64_t', seal: 'GF(2) B3', cls: 'f-branch',   role: 'Rotated Parity Branch B3 = cL ⊕ rotl64(cR, 17) ⊕ m3 (domain 102). Because gcd(17,64)=1, (B2,B3) uniquely heals 50% B0+B1 loss.' },
+      { id: 'seal0',       off: '56..63', bytes: 8, type: 'uint64_t', seal: 'TAG LO',   cls: 'f-seal',     role: 'Lower 64 bits of constant-time 128-bit seal (domains 200..201). Authenticates (cL, cR) + all sealed header fields.' },
+      { id: 'seal1',       off: '64..71', bytes: 8, type: 'uint64_t', seal: 'TAG HI',   cls: 'f-seal',     role: 'Upper 64 bits of constant-time 128-bit seal (domains 202..203). Disambiguates the 2-element kernel {0, 1⁶⁴} of T₁₇.' }
+    ];
+
+    function runSimulation() {
+      const inputEl = document.getElementById('simPlaintext');
+      const ptBytes = strToBytes16(inputEl.value);
+      const L = bytesToU64LE(ptBytes, 0);
+      const R = bytesToU64LE(ptBytes, 8);
+      const st = simState.epoch;
+      const seq = simState.seq_id;
+
+      // 1. TX Encode
+      const [cL, cR] = enc128(st, simState.dir, L, R, seq);
+      const m2 = fieldWithEpoch(st, simState.dir, 0xA5A5A5A5A5A5A5A5n, 101, seq);
+      const m3 = fieldWithEpoch(st, simState.dir, 0x5A5A5A5A5A5A5A5An, 102, seq);
+      const txB = [
+        cL,
+        cR,
+        u64(cL ^ cR ^ m2),
+        u64(cL ^ rotl64(cR, 17) ^ m3)
+      ];
+      const [seal0, seal1] = seal128(st, simState.dir, cL, cR, seq, simState.session_tag, simState.pkt_type, simState.regime_flag);
+
+      // 2. Hostile Channel Fault Injection
+      const rxB = [...txB];
+      let validMask = 0x0F;
+      let branchFaults = 0;
+      const mitmMasks = [0x0080000000000001n, 0x0000040000000010n, 0x0100000000008000n, 0x0000002000000004n];
+
+      for (let i = 0; i < 4; i++) {
+        if (simState.branchModes[i] === 'erased') {
+          rxB[i] = 0n;
+          validMask &= ~(1 << i);
+          branchFaults++;
+        } else if (simState.branchModes[i] === 'mitm') {
+          rxB[i] = u64(rxB[i] ^ mitmMasks[i]);
+          branchFaults++;
+        }
+      }
+      const rxTag = simState.tamperTag ? ((simState.session_tag ^ 1) >>> 0) : simState.session_tag;
+      const rxRegime = simState.tamperRegime ? (simState.regime_flag ^ 1) : simState.regime_flag;
+      const headerFaults = (simState.tamperTag ? 1 : 0) + (simState.tamperRegime ? 1 : 0);
+
+      // 3. RX 6-Pair Seal Oracle & T_17 Single-Cycle Solver
+      const isV = (i) => ((validMask >> i) & 1) === 1;
+      let recoveredCL = 0n, recoveredCR = 0n, ok = false, hitPair = null;
+      const trace = [];
+      let t17Info = null;
+
+      function chkSeal(x, y) {
+        if (rxTag !== simState.session_tag) return false; // session_tag check (as in decode_impl)
+        const [s0, s1] = seal128(st, simState.dir, x, y, seq, rxTag, simState.pkt_type, rxRegime);
+        const diff = (s0 ^ seal0) | (s1 ^ seal1);
+        return diff === 0n;
+      }
+
+      const pairs = [
+        { idx: 1, name: '(B0, B1)', a: 0, b: 1, eq: 'cL = B0, cR = B1', fn: () => [rxB[0], rxB[1]] },
+        { idx: 2, name: '(B0, B2)', a: 0, b: 2, eq: 'cL = B0, cR = B0 ⊕ B2 ⊕ m2', fn: () => [rxB[0], u64(rxB[0] ^ rxB[2] ^ m2)] },
+        { idx: 3, name: '(B1, B2)', a: 1, b: 2, eq: 'cL = B1 ⊕ B2 ⊕ m2, cR = B1', fn: () => [u64(rxB[1] ^ rxB[2] ^ m2), rxB[1]] },
+        { idx: 4, name: '(B0, B3)', a: 0, b: 3, eq: 'cL = B0, cR = rotl64(B0⊕B3⊕m3, 47)', fn: () => [rxB[0], rotl64(u64(rxB[0] ^ rxB[3] ^ m3), 47)] },
+        { idx: 5, name: '(B1, B3)', a: 1, b: 3, eq: 'cL = rotl64(B1,17)⊕B3⊕m3, cR = B1', fn: () => [u64(rotl64(rxB[1], 17) ^ rxB[3] ^ m3), rxB[1]] }
+      ];
+
+      for (const p of pairs) {
+        if (ok) {
+          trace.push({ ...p, status: 'NOT NEEDED', cls: 'row-skip' });
+        } else if (!isV(p.a) || !isV(p.b)) {
+          trace.push({ ...p, status: 'SKIPPED (valid_mask=0)', cls: 'row-skip' });
+        } else {
+          const [candL, candR] = p.fn();
+          if (chkSeal(candL, candR)) {
+            ok = true; recoveredCL = candL; recoveredCR = candR; hitPair = p.name;
+            trace.push({ ...p, status: '✓ SEAL MATCH', cls: 'row-hit' });
+          } else {
+            trace.push({ ...p, status: '✗ SEAL MISMATCH', cls: 'row-miss' });
+          }
+        }
+      }
+
+      // Pair 6: (B2, B3) T_17 63-step Hamiltonian single-cycle solver
+      if (ok) {
+        trace.push({ idx: 6, name: '(B2, B3)', eq: 'T₁₇(cR) = (B2⊕m2) ⊕ (B3⊕m3)', status: 'NOT NEEDED', cls: 'row-skip' });
+      } else if (!isV(2) || !isV(3)) {
+        trace.push({ idx: 6, name: '(B2, B3)', eq: 'T₁₇(cR) = (B2⊕m2) ⊕ (B3⊕m3)', status: 'SKIPPED (valid_mask=0)', cls: 'row-skip' });
+      } else {
+        const rhs = u64((rxB[2] ^ m2) ^ (rxB[3] ^ m3));
+        const candidates = [];
+        let matchedB0 = -1;
+        for (let b0 = 0; b0 <= 1; b0++) {
+          let tR = BigInt(b0);
+          let cur_b = 0;
+          for (let step = 0; step < 63; step++) {
+            const nxt = (cur_b + 17) % 64;
+            const bitCur = (tR >> BigInt(cur_b)) & 1n;
+            const bitRhs = (rhs >> BigInt(nxt)) & 1n;
+            if ((bitCur ^ bitRhs) === 1n) tR |= (1n << BigInt(nxt));
+            cur_b = nxt;
+          }
+          const tL = u64(tR ^ rxB[2] ^ m2);
+          const matched = !ok && chkSeal(tL, tR);
+          candidates.push({ b0, tR, matched });
+          if (matched) {
+            ok = true; recoveredCL = tL; recoveredCR = tR; hitPair = '(B2, B3) [T₁₇]'; matchedB0 = b0;
+          }
+        }
+        t17Info = { rhs, candidates, matchedB0 };
+        trace.push({
+          idx: 6,
+          name: '(B2, B3)',
+          eq: 'T₁₇ 63-step cycle (b₀ ∈ {0,1})',
+          status: ok ? `✓ HEALED (b₀=${matchedB0})` : '✗ BOTH b₀ REJECTED',
+          cls: ok ? 'row-hit' : 'row-miss'
+        });
+      }
+
+      // 4. Decrypt if seal matched
+      let recBytes = null;
+      if (ok) {
+        const [pL, pR] = dec128(st, simState.dir, recoveredCL, recoveredCR, seq);
+        recBytes = new Uint8Array(16);
+        recBytes.set(u64LEToBytes(pL), 0);
+        recBytes.set(u64LEToBytes(pR), 8);
+      }
+
+      simState.lastPkt = {
+        session_tag: rxTag,
+        dir: simState.dir,
+        pkt_type: simState.pkt_type,
+        valid_mask: validMask,
+        regime_flag: rxRegime,
+        seq_id: seq,
+        epoch_id: st.epoch_id,
+        branch: rxB,
+        seal0, seal1, m2, m3,
+        ptBytes, recBytes, ok, hitPair, branchFaults, headerFaults, trace, t17Info
+      };
+
+      renderAbiStrip();
+      renderAbiInspector();
+      renderSimulatorUI();
+    }
+
+    function getFieldLiveValue(id, pkt) {
+      if (!pkt) return '—';
+      switch (id) {
+        case 'session_tag': return hex32(pkt.session_tag);
+        case 'dir': return `${hex8(pkt.dir)} (A→B)`;
+        case 'pkt_type': return `${hex8(pkt.pkt_type)} (CHAT)`;
+        case 'valid_mask': return `${hex8(pkt.valid_mask)} (0b${pkt.valid_mask.toString(2).padStart(4, '0')})`;
+        case 'regime_flag': return `${hex8(pkt.regime_flag)} (${pkt.regime_flag ? 'HARDENED' : 'NORMAL'})`;
+        case 'seq_id': return `${hex64(pkt.seq_id)} (${pkt.seq_id.toString()})`;
+        case 'epoch_id': return `${hex64(pkt.epoch_id)} (${pkt.epoch_id.toString()})`;
+        case 'branch0': return hex64(pkt.branch[0]);
+        case 'branch1': return hex64(pkt.branch[1]);
+        case 'branch2': return hex64(pkt.branch[2]);
+        case 'branch3': return hex64(pkt.branch[3]);
+        case 'seal0': return hex64(pkt.seal0);
+        case 'seal1': return hex64(pkt.seal1);
+        default: return '—';
+      }
+    }
+
+    function renderAbiStrip() {
+      const strip = document.getElementById('abiStrip');
+      strip.innerHTML = '';
+      for (const f of ABI_FIELDS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let extra = '';
+        if (f.id.startsWith('branch')) {
+          const bi = Number(f.id.slice(6));
+          if (simState.branchModes[bi] === 'erased') extra = ' f-fault-erased';
+          if (simState.branchModes[bi] === 'mitm') extra = ' f-fault-mitm';
+        }
+        if (f.id === 'session_tag' && simState.tamperTag) extra = ' f-fault-mitm';
+        if (f.id === 'regime_flag' && simState.tamperRegime) extra = ' f-fault-mitm';
+
+        btn.className = `abi-field ${f.cls}${extra}${simState.selectedAbi === f.id ? ' selected' : ''}`;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(simState.selectedAbi === f.id));
+        btn.innerHTML = `
+          <span class="abi-off">[${f.off}]</span>
+          <span class="abi-name">${f.id}</span>
+          <span class="abi-bytes">${f.bytes} B</span>
+        `;
+        btn.addEventListener('click', () => {
+          simState.selectedAbi = f.id;
+          renderAbiStrip();
+          renderAbiInspector();
+        });
+        strip.appendChild(btn);
+      }
+    }
+
+    function renderAbiInspector() {
+      const f = ABI_FIELDS.find(x => x.id === simState.selectedAbi) || ABI_FIELDS[3];
+      const insp = document.getElementById('abiInspector');
+      const sealBadge = f.seal === 'INTENTIONALLY UNSEALED'
+        ? `<span class="badge badge-amber">${f.seal}</span>`
+        : `<span class="badge badge-teal">${f.seal}</span>`;
+      insp.innerHTML = `
+        <div><div class="abi-insp-label">Field &amp; C++ Type</div><div class="abi-insp-val">${f.type} ${f.id}</div></div>
+        <div><div class="abi-insp-label">Wire Byte Offset</div><div class="abi-insp-val">bytes ${f.off} (${f.bytes} B)</div></div>
+        <div><div class="abi-insp-label">Authentication Scope</div><div style="margin-top:2px;">${sealBadge}</div></div>
+        <div><div class="abi-insp-label">Live Encoded Value</div><div class="abi-insp-val" style="color:var(--cobalt);">${getFieldLiveValue(f.id, simState.lastPkt)}</div></div>
+        <div class="abi-insp-role"><strong>Security Role:</strong> ${f.role}</div>
+      `;
+    }
+
+    function renderBranchControls() {
+      const container = document.getElementById('branchControls');
+      const labels = [
+        { k: 'B0', eq: 'cL' },
+        { k: 'B1', eq: 'cR' },
+        { k: 'B2', eq: 'cL ⊕ cR ⊕ m2' },
+        { k: 'B3', eq: 'cL ⊕ rotl64(cR,17) ⊕ m3' }
+      ];
+      container.innerHTML = '';
+      labels.forEach((b, i) => {
+        const mode = simState.branchModes[i];
+        const row = document.createElement('div');
+        row.className = 'branch-row';
+        row.innerHTML = `
+          <div class="branch-meta"><strong>${b.k}</strong><span>${b.eq}</span></div>
+          <div class="seg-group" role="group" aria-label="${b.k} fault state">
+            <button type="button" class="seg-btn ${mode === 'ok' ? 'state-ok' : ''}" data-b="${i}" data-m="ok">Intact</button>
+            <button type="button" class="seg-btn ${mode === 'erased' ? 'state-erased' : ''}" data-b="${i}" data-m="erased">Erased</button>
+            <button type="button" class="seg-btn ${mode === 'mitm' ? 'state-mitm' : ''}" data-b="${i}" data-m="mitm">Silent MitM</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+      container.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bi = Number(btn.dataset.b);
+          simState.branchModes[bi] = btn.dataset.m;
+          clearPresetHighlight();
+          renderBranchControls();
+          runSimulation();
+        });
+      });
+    }
+
+    function renderSimulatorUI() {
+      const pkt = simState.lastPkt;
+      document.getElementById('simSeqLabel').textContent = `seq_id=${pkt.seq_id} · epoch_id=${pkt.epoch_id}`;
+      document.getElementById('simPlainHex').textContent = `HEX: ${bytesToHex(pkt.ptBytes)}`;
+      document.getElementById('simMaskBadge').textContent = `valid_mask = ${hex8(pkt.valid_mask)} (0b${pkt.valid_mask.toString(2).padStart(4, '0')})`;
+      document.getElementById('simFaultSummary').textContent = `${pkt.branchFaults} branch fault${pkt.branchFaults === 1 ? '' : 's'} · ${pkt.headerFaults} header fault${pkt.headerFaults === 1 ? '' : 's'}`;
+
+      document.getElementById('chkTamperTag').checked = simState.tamperTag;
+      document.getElementById('chkTamperRegime').checked = simState.tamperRegime;
+      document.getElementById('lblTamperTag').classList.toggle('active', simState.tamperTag);
+      document.getElementById('lblTamperRegime').classList.toggle('active', simState.tamperRegime);
+
+      const banner = document.getElementById('simStatusBanner');
+      const title = document.getElementById('simStatusTitle');
+      const sub = document.getElementById('simStatusSub');
+      const pill = document.getElementById('simStatusPill');
+
+      if (!pkt.ok) {
+        banner.className = 'sim-status rejected';
+        title.textContent = 'REJECTED — ZERO STATE POISONING';
+        sub.textContent = pkt.headerFaults > 0
+          ? 'Sealed header mismatch caught by constant-time seal128(); replay window & Doubt Loop updated cleanly.'
+          : 'Fewer than 2 intact uncorrupted branches remain; no pair satisfies seal128(). Doubt score incremented.';
+        pill.className = 'badge badge-crimson';
+        pill.textContent = 'DROPPED · doubt_score++';
+      } else if (pkt.branchFaults > 0) {
+        banner.className = 'sim-status healed';
+        title.textContent = `SELF-HEALED VIA ${pkt.hitPair} — ZERO RETRANSMISSION`;
+        sub.textContent = `${pkt.branchFaults} corrupted/erased branch${pkt.branchFaults > 1 ? 'es' : ''} bypassed; exact ciphertext verified by 128-bit seal.`;
+        pill.className = 'badge badge-cobalt';
+        pill.textContent = '16/16 B HEALED';
+      } else {
+        banner.className = 'sim-status ok';
+        title.textContent = 'VERIFIED & RECOVERED — CLEAN PATH';
+        sub.textContent = 'Fast-path pair (B0, B1) verified against constant-time 128-bit seal.';
+        pill.className = 'badge badge-teal';
+        pill.textContent = '16/16 B EXACT';
+      }
+
+      // Hex registers
+      const hexGrid = document.getElementById('simHexGrid');
+      const branchCells = [0, 1, 2, 3].map(i => {
+        const m = simState.branchModes[i];
+        const tag = m === 'ok' ? 'INTACT' : (m === 'erased' ? 'ERASED (0)' : 'SILENT MitM');
+        const cls = m === 'ok' ? '' : (m === 'erased' ? ' erased' : ' mitm');
+        return `<div class="hex-cell${cls}"><div class="k"><span>branch[${i}]</span><span>${tag}</span></div><div class="v">${hex64(pkt.branch[i])}</div></div>`;
+      }).join('');
+      hexGrid.innerHTML = branchCells +
+        `<div class="hex-cell"><div class="k"><span>seal0 (dom 200..201)</span><span>128-BIT LO</span></div><div class="v" style="color:var(--sig-cyan);">${hex64(pkt.seal0)}</div></div>` +
+        `<div class="hex-cell"><div class="k"><span>seal1 (dom 202..203)</span><span>128-BIT HI</span></div><div class="v" style="color:var(--sig-cyan);">${hex64(pkt.seal1)}</div></div>`;
+
+      // Oracle table
+      const tbody = document.getElementById('oracleTbody');
+      tbody.innerHTML = pkt.trace.map(r => `
+        <tr class="${r.cls}">
+          <td>${r.idx}</td>
+          <td>${r.name}</td>
+          <td>${r.eq}</td>
+          <td>${r.status}</td>
+        </tr>
+      `).join('');
+
+      // T17 Panel
+      const t17El = document.getElementById('t17Panel');
+      if (pkt.t17Info) {
+        const c0 = pkt.t17Info.candidates[0];
+        const c1 = pkt.t17Info.candidates[1];
+        t17El.innerHTML = `
+          <div style="color:#38BDF8; font-weight:700; margin-bottom:4px;">T₁₇ HAMILTONIAN 63-STEP CYCLE SOLVER EXECUTED</div>
+          <div>rhs = (B2⊕m2) ⊕ (B3⊕m3) = <span style="color:#FFFFFF;">${hex64(pkt.t17Info.rhs)}</span></div>
+          <div>Orbit: <span style="color:#94A3B8;">0 → 17 → 34 → 51 → 4 → 21 → … → 47 (63 steps, gcd(17,64)=1)</span></div>
+          <div>b₀=0 ⇒ tR=${hex64(c0.tR)} <strong style="color:${c0.matched ? '#2DD4BF' : '#94A3B8'};">[${c0.matched ? 'SEAL MATCH' : 'NO MATCH'}]</strong></div>
+          <div>b₀=1 ⇒ tR=${hex64(c1.tR)} <strong style="color:${c1.matched ? '#2DD4BF' : '#94A3B8'};">[${c1.matched ? 'SEAL MATCH' : 'NO MATCH'}]</strong></div>
+        `;
+      } else {
+        t17El.innerHTML = `
+          <div style="color:#94A3B8; font-weight:600; margin-bottom:2px;">T₁₇ HAMILTONIAN SOLVER STANDBY</div>
+          <div style="color:#64748B;">Select preset <strong>"2. 50% Erasure (B0,B1 → T₁₇)"</strong> or erase/corrupt both B0 and B1 to watch the 63-step cycle solve <code>cR ⊕ rotl64(cR, 17) = rhs</code> live.</div>
+        `;
+      }
+
+      // Recovered output
+      if (pkt.ok && pkt.recBytes) {
+        document.getElementById('simRecoveredAscii').style.color = '#5EEAD4';
+        document.getElementById('simRecoveredAscii').textContent = `"${bytesToPrintable(pkt.recBytes)}"`;
+        document.getElementById('simRecoveredHex').textContent = bytesToHex(pkt.recBytes);
+      } else {
+        document.getElementById('simRecoveredAscii').style.color = '#F87171';
+        document.getElementById('simRecoveredAscii').textContent = '[PACKET REJECTED — NULL OUTPUT]';
+        document.getElementById('simRecoveredHex').textContent = 'No plaintext released; session state untouched.';
+      }
+    }
+
+    function clearPresetHighlight() {
+      document.querySelectorAll('#presetBar .preset-btn').forEach(b => b.classList.remove('active'));
+    }
+
+    function applyPreset(name) {
+      simState.tamperTag = false;
+      simState.tamperRegime = false;
+      if (name === 'clean') {
+        simState.branchModes = ['ok', 'ok', 'ok', 'ok'];
+        simState.selectedAbi = 'valid_mask';
+      } else if (name === 'erase_b0b1') {
+        simState.branchModes = ['erased', 'erased', 'ok', 'ok'];
+        simState.selectedAbi = 'branch3';
+      } else if (name === 'silent_mitm') {
+        simState.branchModes = ['mitm', 'ok', 'mitm', 'ok'];
+        simState.selectedAbi = 'branch0';
+      } else if (name === 'three_branch') {
+        simState.branchModes = ['mitm', 'erased', 'mitm', 'ok'];
+        simState.selectedAbi = 'seal0';
+      } else if (name === 'header_tamper') {
+        simState.branchModes = ['ok', 'ok', 'ok', 'ok'];
+        simState.tamperRegime = true;
+        simState.selectedAbi = 'regime_flag';
+      }
+      document.querySelectorAll('#presetBar .preset-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.preset === name);
+      });
+      renderBranchControls();
+      runSimulation();
+    }
+
+    /* ============================================================
+       4. INTERACTIVE WARZONE & Q24 EMPIRICAL CANVAS CHART
+       ============================================================ */
+    const chartState = {
+      mode: 'warzone', // 'warzone' | 'q24'
+      phase: 'all',    // 'all' | '1' | '2' | '3'
+      hoverIdx: -1
+    };
+
+    function getFilteredWarzone() {
+      if (chartState.phase === 'all') return WZ_DATA;
+      const p = Number(chartState.phase);
+      return WZ_DATA.filter(r => r[1] === p);
+    }
+
+    function drawTelemetryChart() {
+      const canvas = document.getElementById('telemetryCanvas');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const W = Math.max(220, Math.floor(rect.width));
+      const H = Math.max(240, Math.floor(rect.height));
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const compact = W < 520;
+      const pad = { l: compact ? 34 : 54, r: compact ? 38 : 52, t: 26, b: 36 };
+      const plotW = W - pad.l - pad.r;
+      const plotH = H - pad.t - pad.b;
+
+      // Dark oscilloscope backing
+      ctx.fillStyle = '#070C18';
+      ctx.fillRect(pad.l, pad.t, plotW, plotH);
+
+      const drawTagPill = (text, x, y, color, align = 'left') => {
+        ctx.font = compact ? '600 9.5px "JetBrains Mono", monospace' : '600 10.5px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(text).width;
+        const px = 5, ph = 15;
+        let bx = x;
+        if (align === 'right') bx = x - tw - px * 2;
+        else if (align === 'center') bx = x - tw / 2 - px;
+        ctx.fillStyle = 'rgba(7, 12, 24, 0.88)';
+        ctx.fillRect(bx, y - 11, tw + px * 2, ph);
+        ctx.fillStyle = color;
+        ctx.textAlign = align;
+        const tx = align === 'left' ? x + px : (align === 'right' ? x - px : x);
+        ctx.fillText(text, tx, y);
+      };
+
+      if (chartState.mode === 'warzone') {
+        const rows = getFilteredWarzone();
+        if (!rows.length) return;
+        const minX = rows[0][0];
+        const maxX = rows[rows.length - 1][0];
+        const spanX = Math.max(1, maxX - minX);
+        const xOf = (sec) => pad.l + ((sec - minX) / spanX) * plotW;
+
+        // Phase background bands when viewing all
+        if (chartState.phase === 'all') {
+          ctx.fillStyle = 'rgba(185, 28, 28, 0.14)';
+          const x40 = xOf(40), x80 = xOf(80);
+          ctx.fillRect(x40, pad.t, x80 - x40, plotH);
+          const p1Mid = (pad.l + x40) / 2;
+          const p2Mid = (x40 + x80) / 2;
+          const p3Mid = (x80 + pad.l + plotW) / 2;
+          const p1Txt = plotW < 340 ? 'P1' : (plotW < 620 ? 'P1 · NORMAL' : 'PHASE 1: NORMAL');
+          const p2Txt = plotW < 340 ? 'P2 · ATK' : (plotW < 620 ? 'P2 · 11.5k ATK' : 'PHASE 2: 11,550 ATTACKS (40–80 s)');
+          const p3Txt = plotW < 340 ? 'P3' : (plotW < 620 ? 'P3 · RECOV' : 'PHASE 3: RECOVERY');
+          ctx.font = compact ? '600 9.5px "JetBrains Mono", monospace' : '600 10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
+          ctx.fillText(p1Txt, p1Mid, pad.t + 14);
+          ctx.fillStyle = 'rgba(252, 165, 165, 0.92)';
+          ctx.fillText(p2Txt, p2Mid, pad.t + 14);
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
+          ctx.fillText(p3Txt, p3Mid, pad.t + 14);
+        }
+
+        // Horizontal gridlines (0..160 scale for spec_credit, 0..40 scale mapped cleanly)
+        const yCred = (v) => pad.t + plotH - (v / 160) * plotH;
+        const yDoubt = (v) => pad.t + plotH - (v / 40) * plotH;
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = pad.t + (plotH * i) / 4;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + plotW, y); ctx.stroke();
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = compact ? '9.5px "JetBrains Mono", monospace' : '10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(String(40 - i * 10), pad.l - 6, y + 3);
+          ctx.textAlign = 'left';
+          ctx.fillText(String(160 - i * 40), pad.l + plotW + 6, y + 3);
+        }
+
+        // X axis ticks
+        ctx.textAlign = 'center';
+        const ticks = compact ? 4 : 6;
+        for (let i = 0; i <= ticks; i++) {
+          const sec = minX + (spanX * i) / ticks;
+          const x = xOf(sec);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+          ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
+          ctx.fillStyle = '#94A3B8';
+          ctx.fillText(`${sec.toFixed(0)}s`, x, pad.t + plotH + 18);
+        }
+
+        // Threshold lines: ESCALATE_SCORE=25 (left axis) and SPEC_RESERVE=16 (right axis)
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        const yEsc = yDoubt(25);
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
+        ctx.beginPath(); ctx.moveTo(pad.l, yEsc); ctx.lineTo(pad.l + plotW, yEsc); ctx.stroke();
+
+        const yRes = yCred(16);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+        ctx.beginPath(); ctx.moveTo(pad.l, yRes); ctx.lineTo(pad.l + plotW, yRes); ctx.stroke();
+        ctx.restore();
+
+        drawTagPill(plotW < 380 ? 'ESC = 25' : 'ESCALATE = 25', pad.l + 4, yEsc - 5, '#FCA5A5', 'left');
+        drawTagPill(plotW < 380 ? 'RESERVE = 16' : 'SPEC_RESERVE = 16', pad.l + plotW - 4, yRes - 5, '#FCD34D', 'right');
+
+        // Series 1: spec_credit (amber sawtooth, right axis 0..160)
+        ctx.strokeStyle = '#FBBF24';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        rows.forEach((r, idx) => {
+          const x = xOf(r[0]), y = yCred(r[6]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Series 2: peer epoch_size (cyan step line: 32 -> 8 -> 32, left axis)
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        rows.forEach((r, idx) => {
+          const x = xOf(r[0]), y = yDoubt(r[2]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Series 3: b_doubt_score (crimson spikes, left axis 0..40)
+        ctx.strokeStyle = '#F87171';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        rows.forEach((r, idx) => {
+          const x = xOf(r[0]), y = yDoubt(r[4]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Hover crosshair
+        const hi = (chartState.hoverIdx >= 0 && chartState.hoverIdx < rows.length) ? chartState.hoverIdx : Math.min(rows.length - 1, Math.floor(rows.length * 0.42));
+        const hr = rows[hi];
+        const hx = xOf(hr[0]);
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + plotH); ctx.stroke();
+
+        [
+          { y: yCred(hr[6]), c: '#FBBF24' },
+          { y: yDoubt(hr[2]), c: '#38BDF8' },
+          { y: yDoubt(hr[4]), c: '#F87171' }
+        ].forEach(pt => {
+          ctx.fillStyle = pt.c;
+          ctx.beginPath(); ctx.arc(hx, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Axis labels
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = compact ? '600 9.5px "JetBrains Mono", monospace' : '600 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(compact ? 'doubt / ep' : 'doubt / epoch_sz', 4, pad.t - 9);
+        ctx.textAlign = 'right';
+        ctx.fillText(compact ? 'credit' : 'spec_credit', W - 4, pad.t - 9);
+
+        updateTelemetryReadout(hr, 'warzone');
+      } else {
+        // Q24 Attractor Mode: ep 0..64, g[0..3] in [-1.1, +1.1]
+        const rows = Q24_DATA;
+        const xOf = (ep) => pad.l + (ep / 64) * plotW;
+        const yOf = (val) => pad.t + ((1.1 - val) / 2.2) * plotH;
+
+        // Gridlines at +1.0, +0.5, 0.0, -0.5, -1.0
+        [-1.0, -0.5, 0.0, 0.5, 1.0].forEach(v => {
+          const y = yOf(v);
+          ctx.strokeStyle = v === 0 ? 'rgba(148, 163, 184, 0.4)' : 'rgba(148, 163, 184, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + plotW, y); ctx.stroke();
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = compact ? '9.5px "JetBrains Mono", monospace' : '10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(v.toFixed(1), pad.l - 6, y + 3);
+        });
+
+        // X ticks
+        ctx.textAlign = 'center';
+        const epStep = compact ? 16 : 8;
+        for (let ep = 0; ep <= 64; ep += epStep) {
+          const x = xOf(ep);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+          ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
+          ctx.fillStyle = '#94A3B8';
+          ctx.fillText(`ep ${ep}`, x, pad.t + plotH + 18);
+        }
+
+        // Annotation band for saturation past ep 40
+        const x40 = xOf(40);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.08)';
+        ctx.fillRect(x40, pad.t, pad.l + plotW - x40, plotH);
+        drawTagPill(
+          plotW < 520 ? 'SATURATION → -1.0 (ep≥40)' : 'REMARK 8.1: SATURATION NEAR -1.0 (ep >= 40)',
+          pad.l + plotW - 4,
+          pad.t + 15,
+          '#FCD34D',
+          'right'
+        );
+
+        const colors = ['#38BDF8', '#2DD4BF', '#FBBF24', '#F87171'];
+        for (let c = 0; c < 4; c++) {
+          ctx.strokeStyle = colors[c];
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          rows.forEach((r, idx) => {
+            const x = xOf(r[0]), y = yOf(r[c + 1]);
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+
+        const hi = (chartState.hoverIdx >= 0 && chartState.hoverIdx < rows.length) ? chartState.hoverIdx : 40;
+        const hr = rows[hi];
+        const hx = xOf(hr[0]);
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + plotH); ctx.stroke();
+        for (let c = 0; c < 4; c++) {
+          ctx.fillStyle = colors[c];
+          ctx.beginPath(); ctx.arc(hx, yOf(hr[c + 1]), 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = compact ? '600 9.5px "JetBrains Mono", monospace' : '600 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('Q24 g[0..3] (normalized)', 4, pad.t - 9);
+
+        updateTelemetryReadout(hr, 'q24');
+      }
+    }
+
+    function updateTelemetryReadout(row, mode) {
+      const el = document.getElementById('chartReadout');
+      const leg = document.getElementById('chartLegendBar');
+      if (mode === 'warzone') {
+        const regimeTxt = row[2] === 8 ? 'HARDENED (8 pkts/ep)' : 'NORMAL (32 pkts/ep)';
+        el.innerHTML = `
+          <span class="item">t = <strong>${row[0].toFixed(1)} s</strong> (Phase ${row[1]})</span>
+          <span class="item" style="color:#38BDF8;">epoch_size = <strong>${regimeTxt}</strong></span>
+          <span class="item" style="color:#F87171;">doubt_score = <strong>${row[4]}</strong> (under_atk=${row[3]})</span>
+          <span class="item" style="color:#FBBF24;">spec_credit = <strong>${row[6]} / 144</strong></span>
+          <span class="item">ratchets = <strong>${row[5]}</strong> · burst = <strong>${row[7]}</strong></span>
+        `;
+        leg.innerHTML = `
+          <div class="legend-items">
+            <span><span class="legend-swatch" style="background:#38BDF8"></span>a_epoch_sz (32 → 8 → 32)</span>
+            <span><span class="legend-swatch" style="background:#F87171"></span>b_doubt_score (threshold 25)</span>
+            <span><span class="legend-swatch" style="background:#FBBF24"></span>b_spec_credit (floor 16)</span>
+          </div>
+          <span>Source: paper/data/warzone_ts.csv (240 samples · 72,000 packets)</span>
+        `;
+      } else {
+        el.innerHTML = `
+          <span class="item">epoch = <strong>${row[0]}</strong></span>
+          <span class="item" style="color:#38BDF8;">g[0] = <strong>${row[1].toFixed(4)}</strong></span>
+          <span class="item" style="color:#2DD4BF;">g[1] = <strong>${row[2].toFixed(4)}</strong></span>
+          <span class="item" style="color:#FBBF24;">g[2] = <strong>${row[3].toFixed(4)}</strong></span>
+          <span class="item" style="color:#F87171;">g[3] = <strong>${row[4].toFixed(4)}</strong></span>
+          <span class="item">V[0]=<strong>${row[5].toFixed(3)}</strong> · V[1]=<strong>${row[6].toFixed(3)}</strong></span>
+        `;
+        leg.innerHTML = `
+          <div class="legend-items">
+            <span><span class="legend-swatch" style="background:#38BDF8"></span>g[0]</span>
+            <span><span class="legend-swatch" style="background:#2DD4BF"></span>g[1]</span>
+            <span><span class="legend-swatch" style="background:#FBBF24"></span>g[2]</span>
+            <span><span class="legend-swatch" style="background:#F87171"></span>g[3]</span>
+          </div>
+          <span>Source: paper/data/q24_traj.csv (65 epochs · SHA-256 ck maintains H=7.99984/8)</span>
+        `;
+      }
+    }
+
+    /* ============================================================
+       5. FILTERABLE 11-VECTOR RED-TEAM TABLE
+       ============================================================ */
+    const REDTEAM_VECTORS = [
+      { id: 'V1', name: '1-Bit Tamper of Seal / Sealed Header', cat: 'tampering', catLabel: 'Tampering', load: '2,000 trials', outcome: 'Accepted 0 / 2,000', badge: 'badge-teal' },
+      { id: 'V2', name: 'Silent 2-Branch (128-Bit) MitM Corruption', cat: 'tampering', catLabel: 'Tampering', load: '2,000 trials', outcome: 'Healed exact 2,000 / 2,000 · Wrong data 0', badge: 'badge-cobalt' },
+      { id: 'V3', name: '3–4 Branch MitM (192–256 Bit Corruption)', cat: 'tampering', catLabel: 'Tampering', load: '2,000 trials', outcome: 'Accepted 0 / 2,000', badge: 'badge-teal' },
+      { id: 'V4', name: 'Random Forged 72-Byte Wire Packets', cat: 'tampering', catLabel: 'Tampering', load: '10,000 trials', outcome: 'Accepted 0 / 10,000', badge: 'badge-teal' },
+      { id: 'V5', name: 'Replays (Immediate Duplicates & Stale seq_id)', cat: 'replay', catLabel: 'Replay & Reflection', load: '1,000 trials', outcome: 'Accepted 0 / 1,000', badge: 'badge-teal' },
+      { id: 'V6', name: 'Directional Reflection (A→B Replayed as B→A)', cat: 'replay', catLabel: 'Replay & Reflection', load: '400 trials', outcome: 'Accepted 0 / 400', badge: 'badge-teal' },
+      { id: 'V7', name: 'Sequence Desynchronization (seq + 10,000 Jump)', cat: 'replay', catLabel: 'Replay & Reflection', load: '400 trials', outcome: 'Accepted 0 / 400 · Session stays in sync', badge: 'badge-teal' },
+      { id: 'V8', name: 'Wrong Key Material (1 / 128 / 255 Bits Flipped)', cat: 'tampering', catLabel: 'Tampering', load: '3,000 trials', outcome: 'Accepted 0 / 3,000', badge: 'badge-teal' },
+      { id: 'V9', name: 'Cross-Session Replay (Prior Handshake Capture)', cat: 'replay', catLabel: 'Replay & Reflection', load: '200 trials', outcome: 'Accepted 0 / 200', badge: 'badge-teal' },
+      { id: 'V10', name: 'Forged / Tampered HELLO from Non-Keyholders', cat: 'handshake', catLabel: 'Handshake', load: '3,000 trials', outcome: 'Accepted 0 / 3,000 · No key installed', badge: 'badge-teal' },
+      { id: 'V11', name: 'Epoch-Jump CPU Amplification Flood (+128 ep)', cat: 'amplification', catLabel: 'Anti-Amplification', load: 'Sustained flood', outcome: '0.003 advances/pkt (down from 128)', badge: 'badge-teal' },
+      { id: 'DL', name: 'Live Wired Doubt Loop Escalation & Hardened Traffic', cat: 'amplification', catLabel: 'Anti-Amplification', load: '+300 rejects + 400 pkts', outcome: 'Escalated 32 → 8 · 400/400 intact (+50 ratchets)', badge: 'badge-cobalt' }
+    ];
+
+    function renderRedteam(filter = 'all') {
+      const tbody = document.getElementById('redteamTbody');
+      const rows = filter === 'all' ? REDTEAM_VECTORS : REDTEAM_VECTORS.filter(v => v.cat === filter);
+      tbody.innerHTML = rows.map(v => `
+        <tr>
+          <td class="mono-cell"><strong>${v.id}</strong></td>
+          <td><strong>${v.name}</strong></td>
+          <td><span class="badge badge-slate">${v.catLabel}</span></td>
+          <td class="mono-cell">${v.load}</td>
+          <td><span class="badge ${v.badge}">${v.outcome}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    /* ============================================================
+       6. INTERACTIVE BANDWIDTH ELASTICITY CALCULATOR
+       ============================================================ */
+    const calcState = { block: 16, branches: 4, voice: 'adpcm' };
+    const VOICE_PROFILES = {
+      adpcm: { name: 'IMA-ADPCM 32k', payloadPer20ms: 96, note: '80 B ADPCM + 5 B predictor + pad' },
+      opus:  { name: 'Opus 12k',      payloadPer20ms: 30, note: '30 B / 20 ms frame (roadmap)' },
+      codec2:{ name: 'Codec2 2.4k',   payloadPer20ms: 6,  note: '6 B / 20 ms frame (roadmap)' }
+    };
+
+    function computeProfile(block, branches, voiceKey) {
+      // Each block splits into 2 halves of (block/2) B; `branches` copies carry (branches * block/2) B
+      // + 24 B header + 16 B constant-time 128-bit seal
+      const branchBytes = (block / 2) * branches;
+      const wireFrame = 24 + branchBytes + 16;
+      const ratio = wireFrame / block;
+      const eff = (block / wireFrame) * 100;
+      const vp = VOICE_PROFILES[voiceKey];
+      const pktsPer20ms = Math.ceil(vp.payloadPer20ms / block);
+      const wirePer20ms = pktsPer20ms * wireFrame;
+      const kbps = (wirePer20ms * 8 * 50) / 1000; // 50 frames/sec
+      return { branchBytes, wireFrame, ratio, eff, pktsPer20ms, wirePer20ms, kbps };
+    }
+
+    function renderCalculator() {
+      const res = computeProfile(calcState.block, calcState.branches, calcState.voice);
+      const isFrozen = calcState.block === 16 && calcState.branches === 4 && calcState.voice === 'adpcm';
+      const tag = document.getElementById('calcProfileTag');
+      tag.textContent = isFrozen ? 'Frozen v1.0 Measured' : 'v1.1 Roadmap Projection';
+      tag.className = isFrozen ? 'badge badge-teal' : 'badge badge-cobalt';
+
+      document.getElementById('calcWireBytes').textContent = `${res.wireFrame} B`;
+      document.getElementById('calcWireBreakdown').textContent = `24 hdr + ${res.branchBytes} br + 16 seal`;
+      document.getElementById('calcExpansion').textContent = `${res.ratio.toFixed(2)}×`;
+      document.getElementById('calcEfficiency').textContent = `${res.eff.toFixed(1)}% payload efficiency`;
+      document.getElementById('calcVoiceRate').textContent = `${res.kbps.toFixed(1)} kbps`;
+      document.getElementById('calcVoiceFrames').textContent = `${res.pktsPer20ms} pkt${res.pktsPer20ms > 1 ? 's' : ''}/20 ms (${res.wirePer20ms} B)`;
+
+      const refProfiles = [
+        { label: 'Frozen v1.0 (16 B · 4 br · ADPCM)', block: 16, branches: 4, voice: 'adpcm', cls: '' },
+        { label: 'v1.1 Calm Voice (16 B · 4 br · Opus 12k)', block: 16, branches: 4, voice: 'opus', cls: 'teal' },
+        { label: 'v1.1 Ultra-Low Voice (16 B · 4 br · Codec2)', block: 16, branches: 4, voice: 'codec2', cls: 'teal' },
+        { label: 'v1.1 Bulk Calm (128 B · 2 br · 1.31×)', block: 128, branches: 2, voice: 'opus', cls: 'ink' },
+        { label: 'Current Selection', block: calcState.block, branches: calcState.branches, voice: calcState.voice, cls: '' }
+      ];
+
+      document.getElementById('calcBars').innerHTML = refProfiles.map((p, idx) => {
+        const c = computeProfile(p.block, p.branches, p.voice);
+        const pct = Math.min(100, (c.ratio / 4.5) * 100);
+        const highlight = idx === 4 ? 'border:1px solid var(--cobalt); padding:8px; border-radius:3px; background:var(--cobalt-tint);' : '';
+        return `
+          <div class="mem-bar-row" style="margin-bottom:10px; ${highlight}">
+            <div class="mem-bar-head" style="font-size:11.5px;">
+              <span><strong>${p.label}</strong></span>
+              <span>${c.ratio.toFixed(2)}× · ${c.kbps.toFixed(1)} kbps</span>
+            </div>
+            <div class="mem-bar-track" style="height:8px;">
+              <div class="mem-bar-fill ${p.cls}" style="width:${pct.toFixed(1)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ============================================================
+       7. CLI SNIPPETS & FROZEN SHA-256 REGISTRY
+       ============================================================ */
+    const CLI_SNIPPETS = {
+      core: `# Clone & run core verification (frozen SHA-256 check, lexical audit,\n# all 7 C++17 suites at -O3 -Werror, 6 historical organs, and strict UBSan)\ngit clone https://github.com/selectess/AMN-256.git\ncd AMN-256\n./verify.sh`,
+      bench: `# Include full 1 MB all-zero entropy audit, avalanche, 10k differential,\n# 744 KB & 5.0 MB UDP 50%-loss tunnel benchmarks (7.08 MB/s on Linux GCC 12)\ngit clone https://github.com/selectess/AMN-256.git\ncd AMN-256\n./verify.sh --bench`,
+      full: `# Full Linux CI suite (+ exhaustive bench + ASan/UBSan across selftest, redteam, warzone)\ngit clone https://github.com/selectess/AMN-256.git\ncd AMN-256\n./verify.sh --full`
+    };
+    let activeCliKey = 'core';
+
+    const FROZEN_SHAS = [
+      { file: 'app_core_sdk/amn256_sdk.hpp', sha: '42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d' },
+      { file: 'app_core_sdk/amn256_c_bridge.cpp', sha: 'e16ef2cb9208a592a8193d9c671db601f5036d0a714d6ec3852e3d627df46375' },
+      { file: 'app_core_sdk/amn256_selftest.cpp', sha: 'f0f676ce963f4afc20965586f4cfb30b52c17b33a30da61f5a04847380a5870b' },
+      { file: 'crypto_lab/amn256_warzone_duplex.cpp', sha: '52c7a4c501da43404aae7b08289f22e0429d803287ea52a0db5d9e6ed709fb95' },
+      { file: 'crypto_lab/amn256_telecom_redteam.cpp', sha: '763a77a843e5ef3a5a8b6745f9782e77558f882814b56de2c811d6e5915ca8b2' },
+      { file: 'crypto_lab/amn256_exhaustive_bench.cpp', sha: 'f1da16c5307a6a2c74af7eb75d97b5a41bc77f03a3b37711f152f8e7e31584ee' },
+      { file: 'crypto_lab/organs_historical/sample_1kb.txt', sha: 'c086ee926aa6bb713984aee41a5a6729aa6d0e1c8988c91ff6fca8617752db99' },
+      { file: 'AMN-256_Public_Lab_v1.0_Release.zip (60 files)', sha: 'f399435fca04e2f61afa93fe4daac7d93e77308a0bbaf8dca2c27ebfbafedf33' }
+    ];
+
+    function copyText(text, btn) {
+      const done = () => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied ✓';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+      cb();
+    }
+
+    function renderCli() {
+      document.getElementById('cliCode').textContent = CLI_SNIPPETS[activeCliKey];
+    }
+
+    function renderShaRegistry() {
+      const body = document.getElementById('shaRegistryBody');
+      body.innerHTML = FROZEN_SHAS.map(row => `
+        <tr>
+          <td class="mono-cell"><strong>${row.file}</strong></td>
+          <td class="mono-cell" style="word-break:break-all; color:var(--ink-secondary);">${row.sha}</td>
+          <td><button type="button" class="copy-btn" data-copy="${row.sha}">Copy</button></td>
+        </tr>
+      `).join('');
+    }
+
+    /* ============================================================
+       7B. MONOGRAPH 200-DPI FIGURES GALLERY & LIGHTBOX
+       ============================================================ */
+    const MONOGRAPH_FIGURES = [
+      {
+        id: 'fig01', num: 'FIG 01', cat: 'architecture', catLabel: 'Architecture & ABI',
+        src: './assets/charts/01_architecture_pipeline.png', dark: false,
+        title: 'Unified AMN-256 Codec & Session Pipeline',
+        desc: 'End-to-end signal flow from 3-way HELLO handshake and 12-round Feistel through 4-branch GF(2) projection, hostile UDP link, 8-epoch ring buffer, and wired Doubt Loop.'
+      },
+      {
+        id: 'fig02', num: 'FIG 02', cat: 'architecture', catLabel: 'Architecture & ABI',
+        src: './assets/charts/02_wire_packet_72b.png', dark: false,
+        title: 'Naturally Aligned 72-Byte WirePacket ABI',
+        desc: 'Exact byte-offset map (alignof == 8, zero padding) showing sealed header fields, intentionally unsealed valid_mask (byte 6), 32 B GF(2) branches, and 16 B constant-time seal.'
+      },
+      {
+        id: 'fig03', num: 'FIG 03', cat: 'resilience', catLabel: 'Self-Healing & Telemetry',
+        src: './assets/charts/03_gf2_self_healing.png', dark: false,
+        title: '4-Branch GF(2)⁶⁴ Projection & T₁₇ Single-Cycle Recovery',
+        desc: 'Algebraic 2-of-4 erasure & silent MitM recovery graph illustrating the 63-step Hamiltonian orbit induced by gcd(17, 64) = 1 and seal128() kernel disambiguation.'
+      },
+      {
+        id: 'fig04', num: 'FIG 04', cat: 'resilience', catLabel: 'Self-Healing & Telemetry',
+        src: './assets/charts/04_epoch_ring_jitter.png', dark: false,
+        title: '8-Epoch Receiver Ring Buffer & Theorem 5.1 Jitter Bounds',
+        desc: 'Sliding EPOCH_CACHE = 8 eviction geometry achieving 0 jitter drops across 12-frame normal (128-pkt bound) and 8-frame hardened (57-pkt bound) UDP reordering.'
+      },
+      {
+        id: 'fig05', num: 'FIG 05', cat: 'resilience', catLabel: 'Self-Healing & Telemetry',
+        src: './assets/charts/05_warzone_telemetry.png', dark: false,
+        title: '120-Second Full-Duplex Warzone Doubt Loop & Spec Credit',
+        desc: 'Empirical time-series from 72,000 live packets showing doubt_score escalation at t=40 s, peer cadence snapping 32→8→32, and spec_credit respecting the SPEC_RESERVE=16 floor.'
+      },
+      {
+        id: 'fig06', num: 'FIG 06', cat: 'verification', catLabel: 'Benchmarks & Audit',
+        src: './assets/charts/06_crypto_quality.png', dark: false,
+        title: 'Ciphertext Entropy, Avalanche & 20k Differential Bias',
+        desc: 'Empirical distribution audit: H = 7.99984 / 8, χ² = 227.8 / 312.3, 49.86% key avalanche, 50.03% morph_u avalanche, and 0.0091 differential bias below noise floor.'
+      },
+      {
+        id: 'fig07', num: 'FIG 07', cat: 'verification', catLabel: 'Benchmarks & Audit',
+        src: './assets/charts/07_dual_os_benchmarks.png', dark: false,
+        title: 'Dual-OS macOS Clang vs Linux GCC 12.2 Throughput & Sanitizers',
+        desc: 'Cross-platform comparison: 7.08 MB/s (2.16 µs/pkt) Linux -O3 round-trip, 0.23 s Warzone (-O3) / 0.76 s (ASan/UBSan), and 4.3 MB/s 5.0 MB UDP 50%-loss tunnel.'
+      },
+      {
+        id: 'fig08', num: 'FIG 08', cat: 'verification', catLabel: 'Benchmarks & Audit',
+        src: './assets/charts/08_q24_organ_isolation.png', dark: false,
+        title: 'Q24 Bistable Attractor (Remark 8.1) & Historical Organ Audit',
+        desc: 'Honest 64-epoch trajectory of g[0..3] showing saturation toward -1.0 after ~40 epochs while SHA-256 ck sustains H = 7.99984/8, plus accounting of the 6 historical organs.'
+      },
+      {
+        id: 'fig09', num: 'FIG 09', cat: 'architecture', catLabel: 'Architecture & ABI',
+        src: './assets/charts/09_bandwidth_elasticity.png', dark: false,
+        title: 'Wire Overhead & Voice Bitrate Elasticity Profiles',
+        desc: 'Comparison of frozen v1.0 (72 B / 4.50×, IMA-ADPCM 172.8 kbps) against v1.1 Doubt-Loop 2→3→4 branch elasticity, 64/128 B blocks (down to 1.31×), and Opus/Codec2.'
+      }
+    ];
+
+    const LIGHTBOX_EXTRA = {
+      hero: {
+        num: 'PLATE 00',
+        src: './assets/amn256_hero_banner.jpg',
+        dark: false,
+        title: 'AMN-256 Self-Healing Algebraic Projection Schematic',
+        desc: 'Editorial overview of 4-branch GF(2)⁶⁴ prism projection, 50% channel erasure, and exact T₁₇ single-cycle self-healing with zero retransmission.'
+      },
+      arch: {
+        num: 'SVG DIAGRAM',
+        src: './amn256_architecture.svg',
+        dark: true,
+        title: 'AMN-256 Full End-to-End Vector Architecture (docs/amn256_architecture.svg)',
+        desc: 'Complete TX encoder, degraded UDP channel, RX 8-epoch ring buffer & wired Doubt Loop, sealed regime_flag feedback, and Dual-OS verified output.'
+      }
+    };
+
+    let activeGalleryFilter = 'all';
+    let lightboxList = [];
+    let lightboxIndex = 0;
+
+    function openLightboxItem(list, idx) {
+      lightboxList = list;
+      lightboxIndex = idx;
+      renderLightbox();
+      document.getElementById('archLightbox').classList.add('open');
+    }
+
+    function renderLightbox() {
+      const item = lightboxList[lightboxIndex];
+      if (!item) return;
+      document.getElementById('lightboxTitle').textContent = `${item.num} · ${item.title}`;
+      const img = document.getElementById('lightboxImg');
+      img.src = item.src;
+      img.alt = item.title;
+      document.getElementById('lightboxStage').classList.toggle('dark-stage', Boolean(item.dark));
+      document.getElementById('lightboxCaption').textContent = item.desc;
+      const multi = lightboxList.length > 1;
+      document.getElementById('lbPrevBtn').style.display = multi ? 'inline-block' : 'none';
+      document.getElementById('lbNextBtn').style.display = multi ? 'inline-block' : 'none';
+    }
+
+    function renderGallery(cat = 'all') {
+      activeGalleryFilter = cat;
+      const list = cat === 'all' ? MONOGRAPH_FIGURES : MONOGRAPH_FIGURES.filter(f => f.cat === cat);
+      document.getElementById('galleryCountLabel').textContent = `Showing ${list.length} of ${MONOGRAPH_FIGURES.length} monograph figures`;
+      const grid = document.getElementById('monographGallery');
+      grid.innerHTML = list.map((f, i) => `
+        <article class="fig-card">
+          <button type="button" class="fig-thumb-btn" data-gidx="${i}" aria-label="Inspect ${f.num}: ${f.title}">
+            <img src="${f.src}" alt="${f.num}: ${f.title}" loading="lazy" />
+          </button>
+          <div class="fig-body">
+            <div class="fig-meta-row">
+              <span><strong>${f.num}</strong> · 200 DPI</span>
+              <span class="badge badge-slate">${f.catLabel}</span>
+            </div>
+            <div class="fig-title">${f.title}</div>
+            <p class="fig-desc">${f.desc}</p>
+          </div>
+        </article>
+      `).join('');
+      grid.querySelectorAll('.fig-thumb-btn').forEach(btn => {
+        btn.addEventListener('click', () => openLightboxItem(list, Number(btn.dataset.gidx)));
+      });
+    }
+
+    /* ============================================================
+       8. WIRE UP ALL EVENTS & INITIALIZE
+       ============================================================ */
+    function init() {
+      // Simulator events
+      renderBranchControls();
+      runSimulation();
+
+      document.getElementById('simPlaintext').addEventListener('input', () => runSimulation());
+      document.getElementById('simNextSeqBtn').addEventListener('click', () => {
+        simState.seq_id += 1n;
+        runSimulation();
+      });
+      document.getElementById('chkTamperTag').addEventListener('change', (e) => {
+        simState.tamperTag = e.target.checked;
+        clearPresetHighlight();
+        runSimulation();
+      });
+      document.getElementById('chkTamperRegime').addEventListener('change', (e) => {
+        simState.tamperRegime = e.target.checked;
+        clearPresetHighlight();
+        runSimulation();
+      });
+      document.querySelectorAll('#presetBar .preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+
+      // Telemetry chart events
+      const canvas = document.getElementById('telemetryCanvas');
+      const handlePointer = (clientX) => {
+        const rect = canvas.getBoundingClientRect();
+        const compact = rect.width < 520;
+        const padL = compact ? 34 : 54, padR = compact ? 38 : 52;
+        const rel = Math.max(0, Math.min(1, (clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR)));
+        const rows = chartState.mode === 'warzone' ? getFilteredWarzone() : Q24_DATA;
+        chartState.hoverIdx = Math.round(rel * (rows.length - 1));
+        drawTelemetryChart();
+      };
+      canvas.addEventListener('mousemove', (e) => handlePointer(e.clientX));
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) handlePointer(e.touches[0].clientX);
+      }, { passive: true });
+      canvas.addEventListener('mouseleave', () => {
+        chartState.hoverIdx = -1;
+        drawTelemetryChart();
+      });
+
+      document.getElementById('tabWarzone').addEventListener('click', () => {
+        chartState.mode = 'warzone';
+        chartState.hoverIdx = -1;
+        document.getElementById('tabWarzone').classList.add('active');
+        document.getElementById('tabWarzone').setAttribute('aria-selected', 'true');
+        document.getElementById('tabQ24').classList.remove('active');
+        document.getElementById('tabQ24').setAttribute('aria-selected', 'false');
+        document.getElementById('warzonePhasePills').style.display = 'flex';
+        drawTelemetryChart();
+      });
+      document.getElementById('tabQ24').addEventListener('click', () => {
+        chartState.mode = 'q24';
+        chartState.hoverIdx = -1;
+        document.getElementById('tabQ24').classList.add('active');
+        document.getElementById('tabQ24').setAttribute('aria-selected', 'true');
+        document.getElementById('tabWarzone').classList.remove('active');
+        document.getElementById('tabWarzone').setAttribute('aria-selected', 'false');
+        document.getElementById('warzonePhasePills').style.display = 'none';
+        drawTelemetryChart();
+      });
+      document.querySelectorAll('#warzonePhasePills .pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          chartState.phase = btn.dataset.phase;
+          chartState.hoverIdx = -1;
+          document.querySelectorAll('#warzonePhasePills .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+          drawTelemetryChart();
+        });
+      });
+      window.addEventListener('resize', drawTelemetryChart);
+      drawTelemetryChart();
+
+      // Red-Team filters
+      renderRedteam('all');
+      document.querySelectorAll('#redteamFilters .filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#redteamFilters .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+          renderRedteam(btn.dataset.filter);
+        });
+      });
+
+      // Bandwidth elasticity calculator
+      renderCalculator();
+      document.querySelectorAll('#calcBlockChoices .choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          calcState.block = Number(btn.dataset.block);
+          document.querySelectorAll('#calcBlockChoices .choice-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderCalculator();
+        });
+      });
+      document.querySelectorAll('#calcBranchChoices .choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          calcState.branches = Number(btn.dataset.branches);
+          document.querySelectorAll('#calcBranchChoices .choice-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderCalculator();
+        });
+      });
+      document.querySelectorAll('#calcVoiceChoices .choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          calcState.voice = btn.dataset.voice;
+          document.querySelectorAll('#calcVoiceChoices .choice-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderCalculator();
+        });
+      });
+
+      // CLI & SHA registry & copy handlers
+      renderCli();
+      renderShaRegistry();
+      document.querySelectorAll('#cliTabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCliKey = btn.dataset.cli;
+          document.querySelectorAll('#cliTabs .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderCli();
+        });
+      });
+      document.getElementById('copyCliBtn').addEventListener('click', (e) => copyText(CLI_SNIPPETS[activeCliKey], e.currentTarget));
+      document.getElementById('copyBibBtn').addEventListener('click', (e) => copyText(document.getElementById('bibPre').textContent, e.currentTarget));
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-copy]');
+        if (btn) copyText(btn.dataset.copy, btn);
+      });
+
+      // Monograph 200-DPI gallery & universal lightbox zoom
+      renderGallery('all');
+      document.querySelectorAll('#galleryFilters .filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#galleryFilters .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+          renderGallery(btn.dataset.gcat);
+        });
+      });
+
+      const lb = document.getElementById('archLightbox');
+      const closeLb = () => lb.classList.remove('open');
+      document.getElementById('openHeroBannerBtn').addEventListener('click', () => openLightboxItem([LIGHTBOX_EXTRA.hero], 0));
+      document.getElementById('heroBannerTrigger').addEventListener('click', () => openLightboxItem([LIGHTBOX_EXTRA.hero], 0));
+      document.getElementById('openLightboxBtn').addEventListener('click', () => openLightboxItem([LIGHTBOX_EXTRA.arch], 0));
+      document.getElementById('archImgTrigger').addEventListener('click', () => openLightboxItem([LIGHTBOX_EXTRA.arch], 0));
+      document.getElementById('closeLightboxBtn').addEventListener('click', closeLb);
+      document.getElementById('lbPrevBtn').addEventListener('click', () => {
+        if (lightboxList.length > 1) {
+          lightboxIndex = (lightboxIndex - 1 + lightboxList.length) % lightboxList.length;
+          renderLightbox();
+        }
+      });
+      document.getElementById('lbNextBtn').addEventListener('click', () => {
+        if (lightboxList.length > 1) {
+          lightboxIndex = (lightboxIndex + 1) % lightboxList.length;
+          renderLightbox();
+        }
+      });
+      lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+      document.addEventListener('keydown', (e) => {
+        if (!lb.classList.contains('open')) return;
+        if (e.key === 'Escape') closeLb();
+        else if (e.key === 'ArrowLeft' && lightboxList.length > 1) {
+          lightboxIndex = (lightboxIndex - 1 + lightboxList.length) % lightboxList.length;
+          renderLightbox();
+        } else if (e.key === 'ArrowRight' && lightboxList.length > 1) {
+          lightboxIndex = (lightboxIndex + 1) % lightboxList.length;
+          renderLightbox();
+        }
+      });
+
+      // Mobile drawer
+      const menuBtn = document.getElementById('mobileMenuBtn');
+      const drawer = document.getElementById('mobileDrawer');
+      menuBtn.addEventListener('click', () => {
+        const open = drawer.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', String(open));
+      });
+      drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+        drawer.classList.remove('open');
+        menuBtn.setAttribute('aria-expanded', 'false');
+      }));
+
+      // Active section scroll spy
+      const navLinks = Array.from(document.querySelectorAll('.nav-links a[data-nav]'));
+      const sections = navLinks.map(a => document.getElementById(a.dataset.nav)).filter(Boolean);
+      const onScroll = () => {
+        const y = window.scrollY + 110;
+        let current = sections[0]?.id || 'overview';
+        for (const s of sections) {
+          if (s.offsetTop <= y) current = s.id;
+        }
+        navLinks.forEach(a => a.classList.toggle('active', a.dataset.nav === current));
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

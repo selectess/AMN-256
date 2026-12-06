@@ -28,7 +28,7 @@ TARGETS=(app_core_sdk crypto_lab docs README.md SECURITY.md CITATION.cff .zenodo
 if [ -f "paper/AMN-256_Beyond_Static_Cryptography_v1.0.tex" ]; then
     TARGETS+=(paper/AMN-256_Beyond_Static_Cryptography_v1.0.tex)
 fi
-if grep -rniE --exclude-dir=build --exclude-dir=figures "$FORBIDDEN" "${TARGETS[@]}" 2>/dev/null; then
+if grep -rniE -I --exclude-dir=build --exclude-dir=figures "$FORBIDDEN" "${TARGETS[@]}" 2>/dev/null; then
     echo "ERROR: forbidden lexical leak detected!" >&2
     exit 1
 fi

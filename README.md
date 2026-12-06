@@ -1,6 +1,16 @@
+<p align="center">
+  <img src="docs/assets/amn256_hero_banner.jpg" alt="AMN-256 Self-Healing 4-Branch Wire Codec Editorial Visual" width="100%" />
+</p>
+
 # AMN-256 — Beyond Static Cryptography
 ### Adaptive Morphic Nucleus · Self-Healing, Attack-Hardening Resilient Wire Codec (v1.0)
 
+[![Interactive Portal](https://img.shields.io/badge/GitHub%20Pages-Live%20Interactive%20Portal-1D4ED8?style=flat-square)](https://selectess.github.io/AMN-256/)
+[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0%20(PDF%20%2B%20ZIP)-0F766E?style=flat-square)](https://github.com/selectess/AMN-256/releases/tag/v1.0.0)
+[![Dual-OS CI](https://img.shields.io/github/actions/workflow/status/selectess/AMN-256/ci.yml?label=Dual-OS%20CI&style=flat-square)](https://github.com/selectess/AMN-256/actions)
+[![License: Apache-2.0 / CC-BY-4.0](https://img.shields.io/badge/License-Apache--2.0%20%7C%20CC--BY--4.0-475569?style=flat-square)](LICENSE)
+
+**Interactive Project Portal & Live $\mathbb{F}_2^{64}$ Simulator:** **[https://selectess.github.io/AMN-256/](https://selectess.github.io/AMN-256/)**  
 **Author:** Mehdi Wahbi (*Independent*, Casablanca, Morocco · ORCID [`0009-0007-0110-9437`](https://orcid.org/0009-0007-0110-9437))  
 **Date:** December 5, 2026  
 **Frozen Core SHA-256 (`app_core_sdk/amn256_sdk.hpp`):** `42e542c1cf4d0da6e34a51fd745f62323cd976d6cb4690fa5f5fa178cf80388d`  
@@ -10,13 +20,26 @@
 
 ---
 
-## Technical Monograph (v1.0)
+## Technical Monograph (v1.0 — 49 Pages)
 
-The complete ~50-page technical monograph—including formal $\mathbb{F}_2^{64}$ invertibility proofs, 8-epoch ring-buffer jitter bounds, CPU anti-amplification analysis, 2026 state-of-the-art positioning, 10 data-driven vector figures, and dual-OS macOS/Linux verification tables—is provided in [`paper/`](paper/):
+The complete 49-page technical monograph—including formal $\mathbb{F}_2^{64}$ invertibility proofs, 8-epoch ring-buffer jitter bounds, CPU anti-amplification analysis, 2026 state-of-the-art positioning, 10 data-driven vector figures, and dual-OS macOS/Linux verification tables—is provided in [`paper/`](paper/) and attached to [Release `v1.0.0`](https://github.com/selectess/AMN-256/releases/tag/v1.0.0):
 
-- **Compiled PDF:** [`paper/AMN-256_Beyond_Static_Cryptography_v1.0.pdf`](paper/AMN-256_Beyond_Static_Cryptography_v1.0.pdf)
+- **Interactive Web Showcase & Live Simulator:** [https://selectess.github.io/AMN-256/](https://selectess.github.io/AMN-256/)
+- **Compiled PDF (49 pages):** [`paper/AMN-256_Beyond_Static_Cryptography_v1.0.pdf`](paper/AMN-256_Beyond_Static_Cryptography_v1.0.pdf) ([direct release download](https://github.com/selectess/AMN-256/releases/download/v1.0.0/AMN-256_Beyond_Static_Cryptography_v1.0.pdf))
 - **LaTeX Source & Figure Pipeline:** [`paper/AMN-256_Beyond_Static_Cryptography_v1.0.tex`](paper/AMN-256_Beyond_Static_Cryptography_v1.0.tex) & [`paper/generate_figures.py`](paper/generate_figures.py)
 - **Linux Cross-Validation Log (`g++ 12.2.0` + `ASan/UBSan`):** [`docs/LINUX_GCC12_ASAN_VALIDATION_LOG.txt`](docs/LINUX_GCC12_ASAN_VALIDATION_LOG.txt)
+
+---
+
+## Visual & Empirical Highlights
+
+| System Architecture & Closed-Loop Doubt Control | 4-Branch $\mathbb{F}_2^{64}$ Erasure Healing & `T_17` Cycle |
+| :---: | :---: |
+| ![Architecture Pipeline](docs/assets/charts/01_architecture_pipeline.png) | ![GF(2) Self-Healing](docs/assets/charts/03_gf2_self_healing.png) |
+| **120 s Full-Duplex Warzone Telemetry (72,000 Packets)** | **Dual-OS Benchmarks (macOS Clang vs Linux GCC 12.2 + ASan)** |
+| ![Warzone Telemetry](docs/assets/charts/05_warzone_telemetry.png) | ![Dual-OS Benchmarks](docs/assets/charts/07_dual_os_benchmarks.png) |
+| **Statistical Quality (1 MB Zeros, 20k Diff Bias, Avalanche)** | **Wire Overhead & Voice Bitrate Elasticity Roadmap** |
+| ![Crypto Quality](docs/assets/charts/06_crypto_quality.png) | ![Bandwidth Elasticity](docs/assets/charts/09_bandwidth_elasticity.png) |
 
 ---
 
@@ -79,6 +102,9 @@ AMN-256_Public_Lab/
 │   ├── amn256_forensic_trace.cpp       # Byte-level 72 B wire forensic walkthrough
 │   └── organs_historical/              # 6 original signal-processing isolation studies + 1,024 B sample_1kb.txt
 ├── docs/
+│   ├── index.html                      # Interactive GitHub Pages portal (live GF(2) simulator + Warzone explorer)
+│   ├── .nojekyll                       # Direct static serving on GitHub Pages
+│   ├── assets/                         # Editorial hero visual + 9 high-DPI empirical PNG charts
 │   ├── AMN256_LAB_ARCHITECTURE.md      # Technical specification & dual-OS verification summary
 │   ├── LINUX_GCC12_ASAN_VALIDATION_LOG.txt  # Verbatim Linux 6.12 / GCC 12.2 / ASan+UBSan validation log
 │   └── amn256_architecture.svg         # Vector system architecture diagram
